@@ -31,7 +31,7 @@ Termux 不在 PATH 时，查找现有安装并使用其真实命令路径，不�
 | 文字／ID 点击 | `ui-controls.py`；歧义或落点冲突时停止 | 预期界面条件及业务结果 |
 | 滑动、按键、长按 | 原生 `input`，先读本机帮助；有长按参数时按其语法调用，不能把普通短点击称为长按 | 操作后重新读取界面 |
 | 输入文本 | 优先输入法／应用自身接口；剪贴板粘贴仅在用户要求输入时使用 | 核对文本和焦点；`input text` 不能假定支持中文 |
-| 截图、前台应用 | `phone.py screenshot/foreground` | 查看截图；前台 Activity 不等于所有触摸都发给它 |
+| 截图、前台应用 | 优先用 `ui-controls.py` 读取页面；树中缺少所需信息时用 `phone.py screenshot`；`phone.py foreground` 查前台 | 截图需查看；前台 Activity 不等于所有触摸都发给它 |
 | 录屏 | `screenrecord --help`；按请求指定时长、尺寸和输出文件 | 命令结束后检查视频时长及可播放性；原生录屏不默认包含音频 |
 | 亮度 | `termux-brightness` 或本机 `cmd display set-brightness` | 两者数值单位可能不同，先查帮助；核对自动亮度模式 |
 | 旋转、分辨率、密度、刷新率 | `cmd window help`、`cmd display help` | 记录旧值；仅选择实际支持的显示模式，核对应用后的状态 |

@@ -1,6 +1,6 @@
 ---
 name: android-chroot
-description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网络共享、IP/路由/DNS、nmap 扫描、SSH/文件传输/隧道、抓包、防火墙，以及手机体检、应用管理、界面操作、相机音频、红外/NFC、传感器和系统自动化。不用于 proot 安装或刷机。
+description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网络共享、IP/路由/DNS、nmap 扫描、SSH/文件传输/隧道、抓包、防火墙，以及手机体检、应用与进程查询、界面操作、相机音频、红外/NFC、传感器和系统自动化。不用于 proot 安装或刷机。
 ---
 
 # Android chroot
@@ -11,7 +11,7 @@ description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网�
 
 ## 操作索引
 
-按目标读取对应章节，不遍历全部文档。常用只读入口：`python3 scripts/phone.py foreground` 查前台，`python3 scripts/ui-controls.py --json` 查控件，`python3 scripts/phone.py screenshot` 截图。参数用脚本 `--help` 查询。
+按目标读取对应章节，不遍历全部文档。操作应用时优先用 `python3 scripts/ui-controls.py --json` 读取当前界面控件，按文字或 ID 定位并在操作后重新读取；控件树无法判断页面时再截图。`python3 scripts/phone.py foreground` 可查前台应用。参数用脚本 `--help` 查询。
 
 | 用户目标 | 入口与操作说明 |
 |---|---|
@@ -28,7 +28,7 @@ description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网�
 | 定时任务、闹钟、指纹认证、Keystore | [自动化与认证](references/device-interfaces.md#定时任务闹钟与指纹密钥) |
 | 应用清单、批量禁用、原状态恢复、重启前后对比 | [应用管理](references/package-management.md)：`phone.py packages/disable/restore/snapshot/compare` |
 | 按文字／ID 点击、等待界面、验证结果、截图与前台应用 | [界面操作](references/ui-operations.md) |
-| Android 用户、显示参数、文件路径检查 | [原生命令示例](references/phone-operations.md) |
+| Android 进程、PID、资源占用、用户、显示参数、文件路径检查 | [原生命令示例](references/phone-operations.md) |
 | 动态库、Binder、Termux API、权限和挂载问题 | [连接排障](references/android-bridge.md) |
 
 调用 `termux-*` 前读[调用准备](references/device-interfaces.md#调用准备)，复用现有通路。
@@ -39,6 +39,6 @@ description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网�
 - 区分硬件声明、工具存在、接口响应和实际效果。缺依赖就说明，依任务需要安装；不把全部功能列为默认安装项。远端未配合、没有凭据或外设未连接时报告尚缺的条件。
 - Android 系统命令走 `android-shell.sh`，Linux 网络工具在 chroot 运行，Termux API 使用已有通路。参数以 argv 传递，不把外部文本插入 shell 源码；不自动开放远程服务或关闭 SELinux。
 - 网络改动前核对当前会话出口和目标接口，保存原状态；操作后核对双向连通性，回滚仅撤销本次改动。USB 配置成功不代表网卡已起链路，手机自身联网不代表共享客户端联网。
-- 应用修改前保存原状态并核对 Android 用户；UI 先观察再定位，多个匹配或落点冲突不点击。命令已发送不等于任务完成；验证失败先检查实际状态，不自动重复有副作用的操作。
+- 应用修改前保存原状态并核对 Android 用户；UI 优先读取控件树再定位，多个匹配或落点冲突不点击。命令已发送不等于任务完成；验证失败先检查实际状态，不自动重复有副作用的操作。
 - 拍照、录音、定位、拨号、短信、指纹弹窗不用于连通性自检。传感器、抓包、扫描和后台任务限定范围、时长或次数；记录本次进程／任务及停止方法。
 - 状态、截图、媒体、抓包、网络配置和凭据不进入仓库。脚本默认记录位于 `~/.local/state/android-chroot/`；Termux 写文件另选应用可访问的仓库外路径。输出只包含任务需要的信息，图片需查看后再描述。
