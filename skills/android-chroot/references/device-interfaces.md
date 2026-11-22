@@ -34,7 +34,7 @@ Termux 不在 PATH 时，查找现有安装并使用其真实命令路径，不�
 | 截图、前台应用 | 优先用 `ui-controls.py` 读取页面；树中缺少所需信息时用 `phone.py screenshot`；`phone.py foreground` 查前台 | 截图需查看；前台 Activity 不等于所有触摸都发给它 |
 | 录屏 | `screenrecord --help`；按请求指定时长、尺寸和输出文件 | 命令结束后检查视频时长及可播放性；原生录屏不默认包含音频 |
 | 亮度 | `termux-brightness` 或本机 `cmd display set-brightness` | 两者数值单位可能不同，先查帮助；核对自动亮度模式 |
-| 旋转、分辨率、密度、刷新率 | `cmd window help`、`cmd display help` | 记录旧值；仅选择实际支持的显示模式，核对应用后的状态 |
+| 旋转、分辨率、密度、刷新率 | `cmd window help`、`cmd display help`、`settings`（`system/accelerometer_rotation`、`system/user_rotation`、`secure/show_rotation_suggestions`） | 记录旧值，仅选实际支持的显示模式；自动旋转与角落旋转建议按钮是独立开关，用 `dumpsys window displays` 的 `DisplayRotation` 核对；部分应用会强制自身方向 |
 | 通知栏、快捷设置 | `cmd statusbar expand-notifications/expand-settings/collapse`；点磁贴前识别组件 | 实际页面与对应开关状态 |
 
 不要通过猜测坐标处理系统授权弹窗。权限不足时描述缺少的权限，按用户目标通过系统正常授权流程处理。
@@ -99,7 +99,7 @@ termux_api termux-sensor -s "$SENSOR_NAME" -n 1
 - **省电、性能、游戏模式**：先查本机 `cmd power help`、`cmd game help` 及目标应用支持模式；按要求修改并验证，不在排障时默认强制性能或关闭温控。
 - **亮屏／息屏、屏保**：本机 `cmd power wakeup/sleep`、`cmd dreams` 或明确的 `input keyevent`。亮屏不代表解锁；不要绕过锁屏认证。
 - **保持唤醒**：`termux-wake-lock`／`termux-wake-unlock`，记录由本次任务取得的唤醒锁；仅需要持续任务时使用。
-- **重启**：只在用户要求时执行，事先保留必要记录和重连方式。使用 `phone.py snapshot/compare` 核对 boot ID 和状态，不因网络断开直接认定重启成功。
+- **重启**：只在用户要求时执行，事先 `sync` 并保留必要记录和重连方式。在手机自身 chroot 内触发重启会立即中断会话；不依赖可能缺失的后台命令并吞掉错误。使用 `phone.py snapshot --user "$USER_ID"` 与 `compare` 核对 boot ID 和状态，不因网络断开直接认定重启成功。
 
 ## 文件访问、下载、分享与 USB 外设
 
