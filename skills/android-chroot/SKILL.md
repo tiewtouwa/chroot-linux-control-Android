@@ -1,6 +1,6 @@
 ---
 name: android-chroot
-description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网络共享、IP/路由/DNS、nmap 扫描、SSH/文件传输/隧道、抓包、防火墙，以及应用管理、界面操作、相机音频、红外/NFC、传感器和系统自动化。不用于 proot 安装或刷机。
+description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网络共享、IP/路由/DNS、nmap 扫描、SSH/文件传输/隧道、抓包、防火墙，以及手机体检、应用管理、界面操作、相机音频、红外/NFC、传感器和系统自动化。不用于 proot 安装或刷机。
 ---
 
 # Android chroot
@@ -15,6 +15,7 @@ description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网�
 
 | 用户目标 | 入口与操作说明 |
 |---|---|
+| 手机体检、发热、耗电、卡顿、存储不足、后台进程 | [只读体检](references/health-check.md) |
 | USB 网卡、修改 IP、路由／DNS、USB 共享／反向供网、Wi-Fi／蓝牙共享、NAT | [网络配置](references/networking.md) |
 | nmap、SSH 登录电脑／手机、SCP／SFTP／rsync、端口转发／SOCKS、测速、抓包 | [远程与网络工具](references/remote-access.md) |
 | 启动应用、输入文字、滑动／按键、录屏、亮度／旋转、通知栏 | [应用与屏幕](references/device-interfaces.md#应用界面屏幕) |

@@ -34,6 +34,7 @@ $android-chroot 查看支持的红外频率和传感器
 
 | 类别 | 能力 | 操作说明 |
 |---|---|---|
+| 手机体检 | 电池、温控、存储、内存、CPU 与进程内存，只读诊断 | [体检流程](skills/android-chroot/references/health-check.md) |
 | USB 网络 | 外接网卡识别、驱动与链路检查、手机 USB 共享、电脑反向供网 | [网络配置](skills/android-chroot/references/networking.md) |
 | 地址与路由 | IP／掩码、DHCP 检查、策略路由、DNS、代理诊断 | 同上 |
 | 无线与转发 | Wi-Fi 连接／热点、蓝牙 PAN、飞行模式、NAT、防火墙 | 同上 |
