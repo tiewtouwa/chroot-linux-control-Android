@@ -12,7 +12,11 @@ python3 scripts/phone.py disable --user 0 com.example.app com.example.other
 
 清单给出 enabled 原始值、实际 disabled 状态、stopped、hidden、suspended。脚本不凭包名猜广告或安全性；执行禁用前结合包信息与用户用途确定清单。尤其核对当前桌面、输入法和提供当前连接的应用，避免中断操作。
 
-禁用会先验证所有目标并保存原始 enabled 状态，再逐项执行 `pm disable-user`、读取结果；失败立即停止后续项，已完成的项目及错误保留在恢复记录中。不会卸载 APK 或清除数据。
+- 系统分区存在 APK 不等于已安装注册；部分运营商或区域定制包可能因 SIM 卡或区域条件未在 `pm` 注册，盘点与禁用以 `pm`／`dumpsys package` 实际注册状态为准。
+- 除桌面、输入法和当前连接应用外，各 ROM 的系统安全中心／管家核心、权限控制器、云防盗／查找设备、系统主账号核心常与 `system_server` 强耦合，即使未登录账号也不默认整包禁用（防卡开机）。
+- 对 `uid=1000` 或 `persistent` 系统包执行 `disable-user` 后，原有进程仍可能存活或被系统重拉，配套的原生 `init` 服务（`init.svc.*`）也不会随包停用自动停止；验证效果需同时查进程与服务状态，不能只看 `enabled=3`。
+
+禁用会先验证所有目标并保存原始 enabled 状态，再逐项执行 `pm disable-user`、读取结果；失败立即停止后续项，已完成的项目及错误保留在恢复记录中。不会卸载 APK 或清除数据。若批量禁用途中遇到终端或会话中断，先用 `compare` 核对 `boot_id`（区分真机重启与会话断连）并检查恢复记录中的 `attempted` 字段，仅补跑未执行项。
 
 ## 恢复
 
