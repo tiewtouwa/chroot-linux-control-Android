@@ -1,0 +1,196 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run android-chroot skill unit tests
+        run: python3 -m unittest discover -s skills/android-chroot/tests -v
+
+      - name: Run repository script unit tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Check shell script syntax
+        run: |
+          sh -n skills/android-chroot/scripts/android-shell.sh
+          sh -n scripts/vibrate.sh
+          sh -n scripts/agy_vibrate_on_stop.sh
+
+      - name: Check skill symlink
+        run: |
+          test -L .agents/skills/android-chroot
+          target="$(readlink .agents/skills/android-chroot)"
+          if [ "$target" != "../../skills/android-chroot" ]; then
+            echo "Unexpected symlink target: $target" >&2
+            exit 1
+          fi
+          test -f .agents/skills/android-chroot/SKILL.md
+
+      - name: Check tracked files are pure English
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          cjk_re = re.compile(r"[\u4e00-\u9fff]")
+          raw = subprocess.check_output(["git", "ls-files", "-z"])
+          files = [p for p in raw.decode("utf-8").split("\0") if p]
+
+          errors = []
+          for rel in files:
+              path = pathlib.Path(rel)
+              if path.is_symlink() or not path.is_file():
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for lineno, line in enumerate(text.splitlines(), 1):
+                  if cjk_re.search(line):
+                      errors.append(f"{rel}:{lineno}: contains CJK characters")
+
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"Pure-English check passed ({len(files)} tracked paths checked).")
+          PY
+
+      - name: Check Markdown relative links and heading anchors
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          import urllib.parse
+
+          FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+          HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+          LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)]+)\)")
+          INLINE_CODE_RE = re.compile(r"`+[^`]*`+")
+
+
+          def strip_code_blocks(lines):
+              in_fence = False
+              fence_char = ""
+              fence_len = 0
+              for lineno, line in enumerate(lines, 1):
+                  m = FENCE_RE.match(line)
+                  if m:
+                      marker = m.group(1)
+                      if not in_fence:
+                          in_fence = True
+                          fence_char = marker[0]
+                          fence_len = len(marker)
+                          continue
+                      if (
+                          marker[0] == fence_char
+                          and len(marker) >= fence_len
+                          and line.strip() == marker
+                      ):
+                          in_fence = False
+                          continue
+                  if not in_fence:
+                      yield lineno, line
+
+
+          def gfm_slug(heading_text):
+              text = re.sub(r"\s+#+\s*$", "", heading_text.strip())
+              text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+              text = text.lower()
+              text = re.sub(r"[^\w\s-]", "", text)
+              text = text.replace(" ", "-")
+              return text
+
+
+          def collect_slugs(md_path):
+              counts = {}
+              slugs = set()
+              lines = md_path.read_text(encoding="utf-8").splitlines()
+              for _, line in strip_code_blocks(lines):
+                  m = HEADING_RE.match(line)
+                  if not m:
+                      continue
+                  base = gfm_slug(m.group(2))
+                  if not base:
+                      continue
+                  if base in counts:
+                      slug = f"{base}-{counts[base]}"
+                      counts[base] += 1
+                  else:
+                      slug = base
+                      counts[base] = 1
+                  slugs.add(slug)
+              return slugs
+
+
+          raw = subprocess.check_output(["git", "ls-files", "-z", "--", "*.md"])
+          md_files = [
+              pathlib.Path(p)
+              for p in raw.decode("utf-8").split("\0")
+              if p and not pathlib.Path(p).is_symlink() and pathlib.Path(p).is_file()
+          ]
+
+          if not md_files:
+              print("No tracked Markdown files found.", file=sys.stderr)
+              sys.exit(1)
+
+          slug_cache = {}
+          errors = []
+          link_count = 0
+
+          for md_path in md_files:
+              lines = md_path.read_text(encoding="utf-8").splitlines()
+              for lineno, line in strip_code_blocks(lines):
+                  cleaned = INLINE_CODE_RE.sub("", line)
+                  for match in LINK_RE.finditer(cleaned):
+                      raw_target = match.group(2).strip()
+                      if raw_target.startswith("<") and ">" in raw_target:
+                          dest = raw_target[1 : raw_target.index(">")]
+                      else:
+                          dest = raw_target.split()[0] if raw_target else ""
+                      if not dest or dest.startswith(("http://", "https://", "mailto:")):
+                          continue
+                      link_count += 1
+                      path_part, sep, anchor = dest.partition("#")
+                      path_part = urllib.parse.unquote(path_part)
+                      anchor = urllib.parse.unquote(anchor)
+                      target = (
+                          md_path.resolve()
+                          if not path_part
+                          else (md_path.parent / path_part).resolve()
+                      )
+                      if not target.is_file():
+                          errors.append(
+                              f"{md_path}:{lineno}: broken link '{dest}' (missing file '{path_part}')"
+                          )
+                          continue
+                      if sep:
+                          if target not in slug_cache:
+                              slug_cache[target] = collect_slugs(target)
+                          if anchor not in slug_cache[target]:
+                              errors.append(
+                                  f"{md_path}:{lineno}: broken anchor '#{anchor}' in '{path_part or md_path.name}'"
+                              )
+
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(
+              f"Markdown link check passed ({len(md_files)} files, {link_count} relative links checked)."
+          )
+          PY
