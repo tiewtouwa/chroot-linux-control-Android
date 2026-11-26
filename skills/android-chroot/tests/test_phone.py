@@ -4,6 +4,7 @@ import contextlib
 import copy
 import io
 import json
+import os
 import subprocess
 from pathlib import Path
 import sys
@@ -243,6 +244,128 @@ Other section:
     def test_private_outputs_outside_repository(self):
         with self.assertRaises(RuntimeError):
             phone.private_path(Path(__file__).parent / 'private.json')
+
+    def test_private_path_respects_xdg_state_home_and_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            xdg_root = Path(tmp) / 'xdg-state'
+            fake_home = Path(tmp) / 'fake-home'
+            with patch.dict(os.environ, {'XDG_STATE_HOME': str(xdg_root)}):
+                path = phone.private_path()
+                self.assertEqual(path.parent, xdg_root / 'android-chroot')
+                self.assertTrue(path.parent.is_dir())
+
+            for value in (None, ''):
+                with self.subTest(xdg_state_home=value):
+                    env = os.environ.copy()
+                    if value is None:
+                        env.pop('XDG_STATE_HOME', None)
+                    else:
+                        env['XDG_STATE_HOME'] = value
+                    with patch.dict(os.environ, env, clear=True), patch.object(Path, 'home', return_value=fake_home):
+                        self.assertEqual(phone.state_dir(), fake_home / '.local/state/android-chroot')
+                        path = phone.private_path()
+                        self.assertEqual(path.parent, fake_home / '.local/state/android-chroot')
+                        self.assertTrue(path.parent.is_dir())
+
+
+class CLITests(unittest.TestCase):
+    def run_cli(self, *argv):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.object(sys, 'argv', ['phone.py', *argv]), \
+                contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = phone.main()
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_restore_missing_record_returns_2_without_creating_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_parent = Path(tmp) / 'nonexistent' / 'nested'
+            missing_record = missing_parent / 'record.json'
+            code, stdout, stderr = self.run_cli('restore', '--user', '0', str(missing_record))
+            self.assertEqual(code, 2)
+            self.assertEqual(stdout, '')
+            self.assertTrue(stderr.strip())
+            self.assertFalse(missing_parent.exists())
+            self.assertFalse(missing_parent.parent.exists())
+
+    def test_negative_user_returns_2(self):
+        code, stdout, stderr = self.run_cli('packages', '--user', '-1')
+        self.assertEqual(code, 2)
+        self.assertEqual(stdout, '')
+        self.assertIn('non-negative', stderr)
+
+    def test_doctor_cli_smoke(self):
+        ok_result = {'identity': {'ok': True, 'value': 'uid=0'}}
+        with patch.object(phone, 'doctor', return_value=ok_result):
+            code, stdout, stderr = self.run_cli('doctor')
+        self.assertEqual(code, 0)
+        self.assertEqual(stderr, '')
+        self.assertEqual(json.loads(stdout), ok_result)
+
+        failing_result = {'identity': {'ok': True, 'value': 'uid=0'}, 'ui': {'ok': False, 'error': 'failed'}}
+        with patch.object(phone, 'doctor', return_value=failing_result):
+            code, stdout, stderr = self.run_cli('doctor')
+        self.assertEqual(code, 1)
+        self.assertEqual(stderr, '')
+        self.assertEqual(json.loads(stdout), failing_result)
+
+    def test_packages_cli_smoke(self):
+        rows = {
+            'test.a': {'enabled': 0, 'stopped': False, 'hidden': False, 'suspended': False, 'disabled': False},
+            'test.b': {'enabled': 3, 'stopped': True, 'hidden': False, 'suspended': False, 'disabled': True},
+        }
+        with patch.object(phone, 'packages', return_value=rows):
+            code, stdout, stderr = self.run_cli('packages', '--user', '0')
+            self.assertEqual(code, 0)
+            self.assertEqual(stderr, '')
+            self.assertEqual(json.loads(stdout), rows)
+
+            code, stdout, stderr = self.run_cli('packages', '--user', '0', 'test.a')
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(stdout), {'test.a': rows['test.a']})
+
+            code, stdout, stderr = self.run_cli('packages', '--user', '0', 'test.missing')
+            self.assertEqual(code, 2)
+            self.assertEqual(stdout, '')
+            self.assertTrue(stderr.strip())
+
+    def test_compare_cli_smoke(self):
+        before = {
+            'schema': 1, 'kind': 'snapshot', 'device': IDENTITY, 'user': 0, 'boot_id': 'boot-a',
+            'packages': {'test.app': {'enabled': 3, 'disabled': True, 'stopped': True}},
+        }
+        after = copy.deepcopy(before)
+        after['boot_id'] = 'boot-b'
+        after['packages']['test.app']['stopped'] = False
+        with tempfile.TemporaryDirectory() as tmp:
+            record_path = Path(tmp) / 'before.json'
+            record_path.write_text(json.dumps(before))
+            with patch.object(phone, 'device', return_value=IDENTITY), \
+                    patch.object(phone, 'snapshot', return_value=after):
+                code, stdout, stderr = self.run_cli('compare', '--user', '0', str(record_path))
+        self.assertEqual(code, 0)
+        self.assertEqual(stderr, '')
+        payload = json.loads(stdout)
+        self.assertTrue(payload['rebooted'])
+        self.assertFalse(payload['build_changed'])
+        self.assertEqual(payload['changed']['test.app']['after']['stopped'], False)
+
+
+class AndroidShellTests(unittest.TestCase):
+    SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/android-shell.sh'
+
+    def test_help_flags_exit_zero_with_usage(self):
+        for flag in ('--help', '-h'):
+            with self.subTest(flag=flag):
+                result = subprocess.run(['sh', str(self.SCRIPT), flag], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0)
+                self.assertIn('Usage:', result.stdout)
+                self.assertEqual(result.stderr, '')
+
+    def test_missing_arguments_exit_2_with_stderr(self):
+        result = subprocess.run(['sh', str(self.SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+        self.assertTrue(result.stderr.strip())
 
 
 XML = '''<hierarchy><node package="test.app" text="" enabled="true" clickable="true" bounds="[0,0][100,100]">

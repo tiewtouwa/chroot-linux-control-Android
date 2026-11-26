@@ -71,19 +71,19 @@ def controls(xml):
     try:
         visit(ET.fromstring(xml))
     except ET.ParseError as error:
-        raise RuntimeError(f"界面 XML 解析失败：{error}") from error
+        raise RuntimeError(f"Failed to parse UI XML: {error}") from error
 
     # Check against clickable and long-clickable nodes, including unlabeled, disabled and
     # password nodes. Their text is never exposed by the blocker check.
     for row, target in candidates:
         if not row["enabled"]:
-            row["tap_error"] = "所选节点自身不可用"
+            row["tap_error"] = "Selected node is disabled"
             continue
         if target is None or not target["enabled"] or target["bounds"] is None:
-            row["tap_error"] = "实际点击目标缺失、不可用或范围不明"
+            row["tap_error"] = "Tap target is missing, disabled, or has invalid bounds"
             continue
         if not target["clickable"]:
-            row["tap_error"] = "最近的触摸接收节点仅支持长按，不能跳过它点击外层控件"
+            row["tap_error"] = "Nearest touch target is long-clickable only; refusing to skip it for an outer control"
             continue
         point = center(target["bounds"])
         for other in nodes:
@@ -94,7 +94,7 @@ def controls(xml):
             if target["path"][:len(other["path"])] == other["path"]:
                 continue
             if other["bounds"] is None or contains(other["bounds"], point):
-                row["tap_error"] = "落点可能被其他可点击或可长按控件接收，拒绝猜测"
+                row["tap_error"] = "Tap point may be intercepted by another clickable or long-clickable control; refusing to guess"
                 break
         else:
             row["tap_center"] = point
@@ -107,7 +107,7 @@ def dump_controls():
         output = Path(directory) / "window.xml"
         message = android("uiautomator", "dump", str(output), timeout=30)
         if not output.is_file():
-            raise RuntimeError("uiautomator 未生成界面文件，请核对权限和目录映射：" + message.strip()[-500:])
+            raise RuntimeError("uiautomator did not create the UI dump; check permissions and /data/local/tmp mapping: " + message.strip()[-500:])
         return controls(output.read_bytes())
 
 
@@ -129,10 +129,10 @@ def wait_for(text, resource_id, exact, seconds):
 
 def unique_target(rows):
     if len(rows) != 1:
-        raise RuntimeError(f"匹配到 {len(rows)} 个控件；请用文字和 ID 缩小到唯一目标。")
+        raise RuntimeError(f"Matched {len(rows)} controls; narrow down to a single target using text and ID.")
     target = rows[0]
     if not target["enabled"] or target["tap_center"] is None:
-        raise RuntimeError(target.get("tap_error", "目标不可用，或未找到可点击控件及父控件。"))
+        raise RuntimeError(target.get("tap_error", "Target is disabled or has no clickable control or ancestor."))
     return target
 
 
@@ -142,14 +142,14 @@ def tap(args, selected):
     fresh = dump_controls()
     current = unique_target(matching(fresh, args.text, args.id, args.exact))
     if current != target:
-        raise RuntimeError("目标在点击前发生变化，未点击；请重新观察页面。")
+        raise RuntimeError("Target changed before tap; no tap sent. Re-inspect the screen.")
     expected_before = matching(fresh, args.expect_text, args.expect_id, args.exact) if (args.expect_text or args.expect_id) else []
     if expected_before:
-        raise RuntimeError("预期结果在点击前已存在，无法用于验证本次操作；请换一个结果条件。")
+        raise RuntimeError("Expected result already exists before tap; choose a different expectation.")
     try:
         android("input", "tap", *current["tap_center"])
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
-        raise RuntimeError(f"点击命令失败或超时，可能已执行；先观察页面，不要直接重试：{error}") from error
+        raise RuntimeError(f"Tap command failed or timed out and may have executed; inspect the screen before retrying: {error}") from error
     try:
         if args.expect_text or args.expect_id:
             after, expected = wait_for(args.expect_text, args.expect_id, args.exact, args.wait)
@@ -159,29 +159,29 @@ def tap(args, selected):
             verified = False
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         return {"tap_sent": True, "target": current, "verified": False,
-                "error": str(error), "note": "点击已发送，后续读取失败；先观察页面，不要直接重试。"}
+                "error": str(error), "note": "Tap sent, but post-tap UI read failed; inspect the screen before retrying."}
     return {"tap_sent": True, "target": current, "ui_changed": after != fresh,
             "verified": verified, "expected_matches": len(expected),
-            "note": "已满足预期界面条件" if verified else "点击已发送但结果未验证；先观察页面，不要直接重试。"}
+            "note": "Expected UI condition met." if verified else "Tap sent, but result is unverified; inspect the screen before retrying."}
 
 
 def main():
-    parser = argparse.ArgumentParser(description="读取界面控件；可按唯一目标点击并检查预期结果。")
-    parser.add_argument("--text", default="", help="按文字匹配")
-    parser.add_argument("--id", default="", help="按 resource-id 匹配")
-    parser.add_argument("--exact", action="store_true", help="文字和 ID 精确匹配")
+    parser = argparse.ArgumentParser(description="Inspect UI controls and optionally tap one unique target with post-tap verification.")
+    parser.add_argument("--text", default="", help="Match by label text")
+    parser.add_argument("--id", default="", help="Match by resource-id")
+    parser.add_argument("--exact", action="store_true", help="Require exact match for text and ID")
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--wait", type=float, default=0, help="等待匹配的秒数，0–60；单次界面读取另有 30 秒超时")
-    parser.add_argument("--click", action="store_true", help="重新定位后点击唯一目标一次")
-    parser.add_argument("--expect-text", default="", help="点击后应新出现的文字")
-    parser.add_argument("--expect-id", default="", help="点击后应新出现的 ID")
+    parser.add_argument("--wait", type=float, default=0, help="Seconds to wait for a match (0-60); each UI dump also has a 30s timeout")
+    parser.add_argument("--click", action="store_true", help="Re-locate and tap the unique target once")
+    parser.add_argument("--expect-text", default="", help="Label text expected to appear after tapping")
+    parser.add_argument("--expect-id", default="", help="Resource ID expected to appear after tapping")
     args = parser.parse_args()
     if not 0 <= args.wait <= 60:
-        parser.error("--wait 必须在 0–60 之间")
+        parser.error("--wait must be between 0 and 60")
     if args.click and not (args.text or args.id):
-        parser.error("点击必须指定 --text 或 --id")
+        parser.error("--click requires --text or --id")
     if (args.expect_text or args.expect_id) and not args.click:
-        parser.error("预期结果参数需要 --click")
+        parser.error("--expect-text and --expect-id require --click")
     try:
         _, rows = wait_for(args.text, args.id, args.exact, args.wait)
         if args.click:
@@ -192,14 +192,14 @@ def main():
             print(json.dumps(rows, ensure_ascii=False))
         else:
             for row in rows:
-                state = " [不可用]" if not row["enabled"] else ""
+                state = " [disabled]" if not row["enabled"] else ""
                 print(f'{json.dumps(row["text"], ensure_ascii=False)}\t{tuple(row["center"])}{state}')
         if not rows:
-            print("没有匹配的控件。", file=sys.stderr)
+            print("No matching controls.", file=sys.stderr)
             return 1
         return 0
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
-        print(f"界面操作失败：{error}", file=sys.stderr)
+        print(f"UI operation failed: {error}", file=sys.stderr)
         return 2
 
 
