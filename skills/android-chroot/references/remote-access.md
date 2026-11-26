@@ -1,18 +1,18 @@
-# 扫描、SSH、传输和网络诊断
+# Scanning, SSH, File Transfer, and Network Diagnostics
 
-使用 chroot 中的 Linux 工具；USB 共享、IP、路由和防火墙见 [网络配置](networking.md)。下面变量必须来自用户指定目标和本次网络检测。示例中的操作只在对应任务已授权时执行。
+Uses Linux tools inside chroot; see [Networking](networking.md) for USB tethering, IP, routing, and firewalls. Variables below must come from user-specified targets and live network inspection. Run the example operations only when authorized for the task.
 
-## 工具发现与依赖
+## Tool Discovery and Dependencies
 
 ```sh
 command -v ip ss nmap ssh scp sftp sshd rsync curl wget tcpdump ethtool ping traceroute mtr iperf3 socat nc tailscale wg
 ```
 
-不要假设之前安装过的工具在另一手机也存在。缺少 nmap、iperf3 等时先说明缺项；用户要求使用该功能时，按当前发行版包管理方式安装必要依赖。仅盘点或编写技能不安装软件、不启动服务。
+Do not assume tools installed on one phone exist on another. Report missing tools such as `nmap` or `iperf3` first; install required dependencies via the current distro's package manager only when the user asks to use that feature. Do not install software or start services when only inventorying or authoring skills.
 
-## 主机发现和端口扫描
+## Host Discovery and Port Scanning
 
-先明确单个地址或已授权网段，从 USB DHCP／邻居或用户输入取得目标，不自动扩大到 Wi-Fi、VPN、全部私网或公网。
+Confirm a single address or authorized subnet from USB DHCP/neighbors or user input; never auto-expand to Wi-Fi, VPN, all private ranges, or the public internet.
 
 ```sh
 ip -4 neigh show dev "$IFACE"
@@ -20,29 +20,29 @@ nmap -sn -e "$IFACE" "$AUTHORIZED_CIDR"
 nmap -sT -Pn -p "$PORTS" "$TARGET_IP"
 ```
 
-- `-sn` 做主机发现；`-sT` 做 TCP 连接扫描。`-Pn` 仅用于已明确的目标，不据此把无回应主机判作在线。
-- 默认有限目标和端口；仅在用户需要服务识别时用 `-sV`。不要自动追加 `-A`、全端口、漏洞脚本、密码尝试或高并发扫描。
-- 找 SSH 可先查指定目标的 22／8022 或用户给定端口；没有开放端口不能靠反复扫描建立 SSH 服务。
-- 报告 open、closed、filtered 和无响应的区别，不把发现一个 IP 当作确认设备身份。
+- `-sn` performs host discovery; `-sT` performs TCP connect scans. Use `-Pn` only for already-confirmed targets, and do not infer an unresponsive host is online from it.
+- Default to limited targets and ports; use `-sV` only when service identification is requested. Never auto-add `-A`, full-port scans, vulnerability scripts, credential attempts, or high-concurrency scans.
+- To find SSH, check ports `22`/`8022` or user-specified ports on the target first; repeated scanning cannot create an SSH service where no port is open.
+- Report distinctions between `open`, `closed`, `filtered`, and no response; discovering an IP does not verify device identity.
 
-## SSH 登录电脑
+## SSH from Phone to Computer
 
-`PORT` 使用用户指定的 SSH 服务端口；未指定时先从 `ssh -G "$SSH_TARGET"` 读取配置中的端口。登录、隧道和传输使用同一个值。
+`PORT` is the user-specified SSH port; if unspecified, read it from `ssh -G "$SSH_TARGET"`. Use the same value for login, tunnels, and transfers.
 
 ```sh
 ssh -G -p "$PORT" "$SSH_TARGET"
 ssh -o ConnectTimeout=5 -p "$PORT" "$SSH_TARGET" 'uname -s; id'
 ```
 
-`SSH_TARGET` 是确认过的 `user@host` 或已有 SSH alias。复用现有 config、agent、密钥和 known_hosts；不输出私钥或密码。先核对 `ssh -G` 的主机、端口、用户及身份文件，输出不要带无关代理凭据。
+`SSH_TARGET` is a confirmed `user@host` or existing SSH alias. Reuse existing config, agent, keys, and `known_hosts`; never output private keys or passwords. Verify host, port, user, and identity files via `ssh -G` first without exposing unrelated agent credentials.
 
-已知主机密钥改变时核对原因，不删除记录或关闭主机校验。首次连接需要核对可信指纹；不要把 `StrictHostKeyChecking=no` 当作默认。无凭据或对端未开 SSH 时只说明缺项，不猜账号和密码。连接测试只运行已授权的只读命令。
+When a known host key changes, investigate why—never delete entries or disable host-key verification. Verify trusted fingerprints on first connect; never default to `StrictHostKeyChecking=no`. If credentials are missing or the peer lacks SSH, report what is missing instead of guessing accounts or passwords. Connection tests must run only authorized read-only commands.
 
-远端命令会经过远端 shell；不能把文件名或用户输入拼入命令字符串。复杂远端脚本用明确的脚本文件或固定代码加经过正确编码的参数，避免多层引号失效。
+Remote commands pass through the remote shell; never interpolate filenames or user input into command strings. For complex remote scripts, use an explicit script file or fixed code with properly encoded arguments to avoid multi-layer quoting bugs.
 
-## 手机提供 SSH 服务
+## Running an SSH Server on the Phone
 
-先查 `ss -ltnp`、已有 sshd 进程及配置，不重复启动服务器。用户要求开放服务时，确认监听地址、端口和认证方式，复用已有主机密钥。
+Check `ss -ltnp`, existing `sshd` processes, and configs first—do not launch duplicate servers. When the user requests exposing SSH, confirm listen address, port, and authentication method, reusing existing host keys.
 
 ```sh
 SSHD_BIN=$(command -v sshd) &&
@@ -51,20 +51,20 @@ SSHD_BIN=$(realpath "$SSHD_BIN") &&
 "$SSHD_BIN" -D -e -f "$CONFIG"
 ```
 
-`sshd` 必须用绝对路径启动；先定位并规范化路径，配置检查成功后才启动实例。
+`sshd` must be started with an absolute path; locate and canonicalize the binary path first, and start the instance only after config validation succeeds.
 
-配置放仓库外；监听目标 USB／局域网地址，使用用户已有公钥认证。不要默认为所有接口开放 root 密码登录，也不顺带设置开机启动。长期运行需使用本机实际存在的服务管理方式并保留停止方法；没有 systemd 时不要假定 `systemctl` 能用。
+Store configs outside the repo; bind to the target USB/LAN address and use the user's existing public-key auth. Do not default to root password login on all interfaces or auto-enable boot persistence. For long-running operation, use whatever service manager actually exists locally and document how to stop it; do not assume `systemctl` works without systemd.
 
-验证配置、监听地址、进程和对端连接。退出时只停止本次启动的实例，不杀所有 sshd 或关闭当前唯一管理通路。
+Verify config, listen address, process, and peer connection. On teardown, stop only the instance started for this task—never kill all `sshd` processes or close the sole management channel.
 
-## 文件传输与目录同步
+## File Transfer and Directory Sync
 
-- `sftp -P "$PORT" "$SSH_TARGET"`：交互上传、下载，适合路径包含特殊字符时使用。
-- `scp -P "$PORT" ...`：复制明确源和目标；核对远端路径处理和客户端版本，不插入 shell 源码。
-- `rsync -an ...`：先预览需要同步的变化，确认方向后再去掉 `n`。`--delete` 仅用于明确要求镜像删除的任务。
-- 复制后核对文件大小，必要时校验哈希。不要把手机数据、录音、照片或密钥传入代码仓库。
+- `sftp -P "$PORT" "$SSH_TARGET"`: interactive upload and download, suitable for paths containing special characters.
+- `scp -P "$PORT" ...`: copy explicit source and destination; verify remote path handling and client version, never interpolate shell code.
+- `rsync -an ...`: preview sync changes first and drop `n` only after confirming direction. Use `--delete` only when mirror deletion is explicitly requested.
+- Verify file sizes after copying, and check hashes when needed. Never copy phone data, recordings, photos, or keys into a code repository.
 
-## SSH 隧道与 SOCKS 代理
+## SSH Tunnels and SOCKS Proxies
 
 ```sh
 ssh -N -p "$PORT" -o ExitOnForwardFailure=yes -L "127.0.0.1:$LOCAL_PORT:$DEST_HOST:$DEST_PORT" "$SSH_TARGET"
@@ -72,11 +72,11 @@ ssh -N -p "$PORT" -o ExitOnForwardFailure=yes -R "127.0.0.1:$REMOTE_PORT:$DEST_H
 ssh -N -p "$PORT" -o ExitOnForwardFailure=yes -D "127.0.0.1:$LOCAL_PORT" "$SSH_TARGET"
 ```
 
-先核对两端端口是否占用。`-L` 的目标从远端访问，`-R` 的目标从手机端访问；`-D` 是本地 SOCKS。端口监听成功不等于目的服务可达，要测试实际目标请求。只绑定任务需要的地址，不自动使用 `-g`、`0.0.0.0` 或修改远端 GatewayPorts。记录本次进程以便停止。
+Check port availability on both ends first. `-L` targets are reached from the remote side; `-R` targets are reached from the phone side; `-D` opens a local SOCKS proxy. A listening port does not guarantee destination reachability—test an actual request. Bind only required addresses; never auto-enable `-g`, `0.0.0.0`, or modify remote `GatewayPorts`. Record the process so it can be stopped cleanly.
 
-`socat`／`nc` 也可用于明确的 TCP/UDP 测试或转发；先确认已安装，不用它们默认开放任意监听。Tailscale／WireGuard 属于额外 VPN 部署，需要相应客户端、配置和用户目标；不能因 SSH 失败就自动改现有 VPN。
+`socat`/`nc` can also be used for explicit TCP/UDP tests or forwarding; confirm installation first and never open arbitrary listeners by default. Tailscale/WireGuard are separate VPN deployments requiring their own clients, configs, and user intent—do not alter existing VPNs just because SSH failed.
 
-## 连通性、DNS、速度与网卡状态
+## Connectivity, DNS, Throughput, and Link Status
 
 ```sh
 ping -c 3 -W 2 "$TARGET_IP"
@@ -88,17 +88,17 @@ mtr --report --report-cycles 5 "$TARGET_IP"
 ethtool "$IFACE"
 ```
 
-- ICMP 被过滤时结合 TCP／HTTP 结果判断，不直接宣称断网。网卡协商速率不等于实际吞吐。
-- `iperf3 -c "$PEER_IP" -t 10` 要求指定对端已运行 iperf3 服务；反向测试按需加 `-R`。不要向任意公网主机测速或擅自启服务。
-- 结果注明出口、目标、方向和测量窗口，不把手机自身成功访问当作共享客户端也能访问。
+- When ICMP is filtered, correlate with TCP/HTTP checks instead of declaring the network down. Negotiated link speed does not equal actual throughput.
+- `iperf3 -c "$PEER_IP" -t 10` requires an `iperf3` server already running on the specified peer; add `-R` for reverse testing as needed. Never run speed tests against arbitrary public hosts or start servers unasked.
+- Report egress interface, target, direction, and measurement window; phone-side reachability does not prove tethered clients have the same access.
 
-## 抓包
+## Packet Capture
 
-先确认目标接口、协议／主机过滤条件和停止条件：
+Confirm target interface, protocol/host filter, and stop conditions first:
 
 ```sh
-# FILTER 是单个参数，例如只针对已确认对端的协议；不要用 eval 展开。
+# FILTER is a single argument (e.g., protocol for a confirmed peer); never expand with eval.
 tcpdump -i "$IFACE" -nn -c 50 "$FILTER"
 ```
 
-优先只输出必要包头和计数；保存时使用仓库外的唯一文件，限制抓包时间、数量和文件大小，避免无限运行。需要 tshark 解析时再检查依赖。不要默认抓取所有接口、应用正文或解密内容；捕获文件可能包含凭据，按手机数据处理。后台捕获必须记录进程，结束后确认停止。
+Prefer outputting only required headers and counts; when saving captures, use a unique file outside the repo and bound duration, packet count, and file size to avoid unbounded runs. Check dependencies before using `tshark` for parsing. Do not default to capturing all interfaces, application payloads, or decrypted traffic; capture files may contain credentials and must be handled as phone data. Record PIDs for background captures and verify they stop afterward.
