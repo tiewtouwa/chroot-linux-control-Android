@@ -1,9 +1,9 @@
-# 规则
+# Rules
 
-- 文字必须简洁；禁止冗余信息、AI 套话、无关小字和重复说明。
-- 只做用户要求的事；手机操作以真实 root 的 chroot 为主，proot 只作说明。
-- 通用 Linux 工具优先用当前 Debian 的 apt；Android 原生命令和 Termux:API 复用现有通路。
-- 只提交项目文件，不提交密钥、令牌、个人资料、手机数据或真实设备标识。
-- 按文件暂存并检查内容；首次公开检查历史，不能只靠 `.gitignore`。
-- 发现私密数据就停止提交，保留原文件，不输出秘密。
-- 复用已有 SSH；未经授权不重写历史或强制推送。
+- Keep text concise; no verbosity, AI filler, irrelevant footnotes, or repetition.
+- Do only what the user asks; focus on real rooted chroot for device operations, mentioning proot only as a note.
+- Prefer the current Debian's `apt` for general Linux tools; reuse existing bridges for native Android commands and Termux:API.
+- Commit only project files; never commit keys, tokens, personal data, phone data, or real device identifiers.
+- Stage files individually and inspect their contents; audit git history before first public release instead of relying solely on `.gitignore`.
+- Stop committing immediately if private data is found; keep the original file and do not print secrets.
+- Reuse existing SSH setups; never rewrite history or force-push without explicit authorization.

@@ -1,94 +1,92 @@
 # chroot-linux-control-Android
 
-让 Codex 在已 root 的 Android chroot Linux 中操作手机，并作为网络诊断、USB 共享和 SSH 终端使用。核心是 `android-chroot` skill；proot 仅作说明。
+Operate a rooted Android phone from a chroot Linux environment using AI coding agents (such as Codex, Claude Code, or Antigravity), turning the device into a network diagnostics, USB tethering, and SSH terminal. Centered on the `android-chroot` skill; proot is mentioned only as a note.
 
-当前版本：`v0.3.1`。
+## Setup & Usage
 
-## 安装与调用
+Requires an existing rooted chroot environment and working Android interfaces. The skill does not grant permissions, auto-install tools, or start services.
 
-需要现有 root/chroot 环境和可用的 Android 接口。技能不会授予权限，也不自动安装工具或启动服务。
+The skill auto-loads within this repository via `.agents/skills/android-chroot`, a symlink pointing to `skills/android-chroot` that stays in sync with the source tree.
 
-技能仅在本仓库中自动加载。入口 `.agents/skills/android-chroot` 通过软链接指向 `skills/android-chroot`，随仓库源码更新。
-
-若入口缺失，在项目根目录重建：
+If the symlink is missing, recreate it from the repository root:
 
 ```sh
 mkdir -p .agents/skills
 ln -s ../../skills/android-chroot .agents/skills/android-chroot
 ```
 
-目标已存在时先检查，不强制覆盖。版本通过 Git 标签管理，技能名保持 `android-chroot`。
+Inspect any existing path first; do not force-overwrite. Releases are tracked with Git tags, and the skill name remains `android-chroot`.
 
-在 Codex 中直接描述任务，或明确调用：
+Describe your task directly in your coding agent, or invoke the skill explicitly:
 
 ```text
-$android-chroot 检查 USB 网络共享，确认对端有没有取得地址
-$android-chroot 查看这台手机有哪些网卡和网络工具
-$android-chroot 用我已有的 SSH 配置连接指定电脑
-$android-chroot 查看支持的红外频率和传感器
+$android-chroot Check USB tethering and confirm whether the peer obtained an IP address
+$android-chroot List the network interfaces and networking tools available on this phone
+$android-chroot Connect to the specified computer using my existing SSH configuration
+$android-chroot Check supported IR carrier frequencies and sensors
 ```
 
-首次加载未出现或从用户级切换为仓库级后，在本仓库中重启 Codex。使用某项能力时只加载对应操作文档，不为普通查询执行完整硬件测试。
+If the skill does not appear on first load or after switching from a user-level install to a repo-level install, restart your coding agent in this repository. Load only the reference document needed for the task; do not run full hardware tests for routine queries.
 
-## 功能范围
+## Capabilities
 
-| 类别 | 能力 | 操作说明 |
+| Category | Capabilities | Reference |
 |---|---|---|
-| 手机体检 | 电池、温控、存储、内存、CPU 与进程内存，只读诊断 | [体检流程](skills/android-chroot/references/health-check.md) |
-| USB 网络 | 外接网卡识别、驱动与链路检查、手机 USB 共享、电脑反向供网 | [网络配置](skills/android-chroot/references/networking.md) |
-| 地址与路由 | IP／掩码、DHCP 检查、策略路由、DNS、代理诊断 | 同上 |
-| 无线与转发 | Wi-Fi 连接／热点、蓝牙 PAN、飞行模式、NAT、防火墙 | 同上 |
-| 网络工具 | 主机发现、端口扫描、连通性、测速、网卡状态、抓包 | [远程与网络工具](skills/android-chroot/references/remote-access.md) |
-| SSH 与文件 | 登录电脑、手机 SSH 服务、SCP／SFTP／rsync、隧道、SOCKS 代理 | 同上 |
-| 应用管理 | 包清单、批量禁用、原状态恢复、重启前后对比 | [应用管理](skills/android-chroot/references/package-management.md) |
-| 界面与屏幕 | 前台应用、文字／ID 定位、点击验证、滑动、按键、截图、录屏 | [界面操作](skills/android-chroot/references/ui-operations.md) · [系统接口](skills/android-chroot/references/device-interfaces.md) |
-| 媒体与硬件 | 音量、播放、语音播报／识别、拍照、录音、手电筒、震动 | [系统接口](skills/android-chroot/references/device-interfaces.md) |
-| 传感与通信 | 红外、NFC、传感器、定位、剪贴板、通知、短信、电话、联系人 | 同上 |
-| 外观与电源 | 亮度、旋转、显示模式、壁纸、深色模式、电池、省电、唤醒、重启 | 同上 |
-| 文件与自动化 | 文件选择／分享、SAF、下载、媒体扫描、USB 外设、计划任务、闹钟、指纹认证、Keystore | 同上 |
+| Health Check | Read-only diagnostics for battery, thermals, storage, memory, CPU, and process RSS | [Health Check](skills/android-chroot/references/health-check.md) |
+| USB Networking | External NIC detection, driver/link checks, phone USB tethering, reverse tethering | [Networking](skills/android-chroot/references/networking.md) |
+| Addressing & Routing | IP/netmask, DHCP checks, policy routing, DNS, proxy diagnostics | Same as above |
+| Wireless & Forwarding | Wi-Fi client/hotspot, Bluetooth PAN, airplane mode, NAT, firewall | Same as above |
+| Network Tools | Host discovery, port scanning, reachability, throughput tests, NIC status, packet capture | [Remote Access & Network Tools](skills/android-chroot/references/remote-access.md) |
+| SSH & File Transfer | SSH to host, phone SSH server, SCP/SFTP/rsync, tunnels, SOCKS proxy | Same as above |
+| Package Management | Package inventory, batch disable, state restore, pre/post-reboot comparison | [Package Management](skills/android-chroot/references/package-management.md) |
+| UI & Screen | Foreground app, text/ID targeting, verified taps, swipes, keys, screenshots, screen recording | [UI Operations](skills/android-chroot/references/ui-operations.md) · [Device Interfaces](skills/android-chroot/references/device-interfaces.md) |
+| Media & Hardware | Volume, playback, TTS/STT, camera, audio recording, flashlight, vibration | [Device Interfaces](skills/android-chroot/references/device-interfaces.md) |
+| Sensors & Comms | IR, NFC, sensors, location, clipboard, notifications, SMS, calls, contacts | Same as above |
+| Appearance & Power | Brightness, rotation, display mode, wallpaper, dark mode, battery, power saver, wake, reboot | Same as above |
+| Files & Automation | File picker/sharing, SAF, downloads, media scan, USB peripherals, scheduled jobs, alarms, biometrics, Keystore | Same as above |
 
-具体支持取决于手机内核、ROM、权限和对端。工具存在、接口可查询和操作成功分别验证；文档覆盖不代表每种动作都已在所有设备实测。没有红外接收器不能学习遥控码，打开 USB 网卡功能也不等于完成网络共享。
+Actual support depends on the phone kernel, ROM, permissions, and peer device. Tool presence, queryable interfaces, and actual operation success are verified separately; documentation coverage does not imply every action was hardware-tested on every device. Devices without an IR receiver cannot learn remote codes, and enabling a USB NIC gadget does not by itself establish tethering.
 
-## 依赖与执行方式
+## Dependencies & Execution
 
-- 原生 Android：复用 `/system/bin/sh` 和 `cmd`、`dumpsys`、`pm`、`input` 等。包装脚本在子进程清理 Linux 动态库变量。
-- chroot：已有功能脚本需要 Python 3 标准库；网络任务按需使用 `ip`、OpenSSH、nmap、tcpdump、iperf3 等，先检查是否安装。Debian 环境中的通用工具优先用 Debian apt 安装并调用，核对命令路径，避免混用 Termux 版本。
-- Termux:API：需要兼容的应用、命令行工具、权限及可用调用通路。相机、录音、定位、短信等不用于自检。
-- Android 防火墙优先使用原生命令；chroot 的 nft 后端或扩展库可能不兼容。连接问题见 [连接排障](skills/android-chroot/references/android-bridge.md)。
+- Native Android: Reuses `/system/bin/sh` and native tools (`cmd`, `dumpsys`, `pm`, `input`, etc.). The wrapper script clears Linux dynamic-linker variables in the child process.
+- chroot: Bundled scripts require only the Python 3 standard library. Network tasks use tools such as `ip`, OpenSSH, `nmap`, `tcpdump`, and `iperf3` as needed—check availability first. On Debian chroots, prefer installing and invoking general tools via Debian `apt`, and verify binary paths to avoid mixing with Termux binaries.
+- Termux:API: Requires a compatible app, CLI binaries, permissions, and a working invocation bridge. Never use camera, recording, location, or SMS for self-checks.
+- Prefer native commands for Android firewall rules; chroot `nft` backends or extension libraries may be incompatible. See [Bridge Troubleshooting](skills/android-chroot/references/android-bridge.md) for connectivity issues.
 
-在技能目录运行：
+Run from the skill directory:
 
 ```sh
 python3 scripts/phone.py doctor
 python3 scripts/phone.py foreground
-python3 scripts/ui-controls.py --text '设置' --exact --json
+python3 scripts/ui-controls.py --text 'Settings' --exact --json
 ```
 
-`phone.py` 提供自检、应用状态、恢复、快照对比、截图和前台查询。其余能力由 skill 按对应文档调用本机工具，不要求每项功能都增加一层包装脚本。
+`phone.py` covers environment checks, package state, restore, snapshot comparison, screenshots, and foreground queries. Other capabilities invoke local tools directly per their reference docs rather than adding wrapper scripts for every action.
 
-## 本地数据
+## Local Data
 
-应用状态记录和脚本截图默认写到 `~/.local/state/android-chroot/`，不进入仓库；Termux 应用生成的媒体文件需另选它可写的仓库外路径。不要提交真实设备标识、网络配置、通讯录、抓包、照片或凭据。
+Package state records and script screenshots are written to `~/.local/state/android-chroot/` by default, outside the repository. Media files created by Termux apps require another app-writable path outside the repository. Never commit real device identifiers, network configs, contacts, packet captures, photos, or credentials.
 
-禁用前保存原状态；恢复核对设备和用户，跳过已完成项。UI 点击检查唯一目标、当前状态及落点冲突，结果验证失败不自动重试。网络修改先记录原值，仅撤销本次变化。
+Original state is saved before disabling packages; restore verifies the device and Android user and skips already-completed items. UI taps check for a unique target, current state, and coordinate overlap, and do not auto-retry on verification failure. Network changes record prior values first and roll back only the current change.
 
-## 震动通知
+## Vibration Notifications
 
-- `sh scripts/vibrate.sh 500`：震动 500 毫秒；执行失败会保留错误和退出码。
-- `codex_notify_filter.py`：过滤子任务完成通知。
-- `scripts/agy_vibrate_on_stop.sh`：agy Stop hook，调用同目录的 Python 脚本，仅在 `fullyIdle=true`、`terminationReason=model_stop` 且无错误时震动；输出空 JSON。
+- `sh scripts/vibrate.sh 500`: Vibrates for 500 ms; preserves errors and exit code on failure.
+- `scripts/codex_notify_filter.py`: Filters sub-task completion notifications.
+- `scripts/agy_vibrate_on_stop.sh`: Antigravity (`agy`) Stop hook that calls its sibling Python script, vibrating only when `fullyIdle=true`, `terminationReason=model_stop`, and no errors occurred; outputs empty JSON.
 
-通知脚本需要本机 `cmd vibrator_manager` 和相应权限；脚本执行成功不替代硬件效果验证。
+Notification scripts require native `cmd vibrator_manager` and matching permissions; script exit success does not replace verifying physical vibration.
 
-## 验证与版本
+## Verification & Versioning
 
-在项目根目录运行模拟测试，不操作真实手机：
+Run mocked unit tests from the repository root without touching a real phone:
 
 ```sh
 python3 -m unittest discover -s skills/android-chroot/tests -v
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
 ```
 
-真实设备验证按任务选择只读入口；实际禁用、拍照、录音、网络切换和连接对端分别在对应操作请求下测试。发布使用 Git 标签；新增功能更新次版本，问题修复更新补丁版本，不把版本号加进技能名。
+For real-device checks, use read-only entry points matching the task; test actual package disabling, camera, audio recording, network switching, and peer connections only under explicit requests. Releases use Git tags: bump the minor version for new features and the patch version for bug fixes, without putting version numbers in the skill name.
 
-提交前阅读 [隐私与提交规则](AGENTS.md)。许可证：[MIT](LICENSE)。
+Read [Privacy & Commit Rules](AGENTS.md) before committing. License: [MIT](LICENSE).
