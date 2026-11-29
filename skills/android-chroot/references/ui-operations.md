@@ -34,6 +34,8 @@ python3 scripts/phone.py screenshot --output /absolute/path/outside/repo/screen.
 
 Defaults to a unique file under `~/.local/state/android-chroot/`, verifying the PNG header and dimensions; inspect the returned path with an image viewer to confirm screen content (protected screens may appear black). The script does not assume a system screenshot album path and never overwrites existing files. Screenshots may contain sensitive data from the current screen—retain or clean up afterward per user preference.
 
+For Compose or custom-rendered screens where `uiautomator` returns only partial chrome (such as a bottom navigation bar without list items or floating action buttons), inspect a fresh screenshot to compute tap coordinates on the current screen resolution, send the tap, and immediately switch back to `ui-controls.py --json` once the flow enters a standard Android screen (such as `DocumentsUI` file pickers or system dialogs). On foldables or multi-display setups, confirm `screencap` and `input tap` target the same display before tapping by screenshot coordinates, then verify the post-tap state.
+
 When asked to read system-saved screenshots, verify local shared-storage visibility and the actual directory first, then select by modification time and inspect; do not assume `/sdcard/Pictures/Screenshots` on every device.
 
 `foreground` lists the user and component of currently resumed Activities; multi-window setups may return multiple entries, and the lock screen may be unrecognizable. It does not prove that app receives all touch events.

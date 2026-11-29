@@ -27,6 +27,8 @@ Read only the section matching the goal; do not traverse every document. When in
 | File picker/sharing, downloads, SAF, USB peripherals | [Files & Peripherals](references/device-interfaces.md#file-access-downloads-sharing-and-usb-devices) |
 | Scheduled jobs, alarms, biometric auth, Keystore | [Automation & Auth](references/device-interfaces.md#scheduled-jobs-alarms-biometrics-and-keystore) |
 | Package inventory, batch disable, state restore, pre/post-reboot comparison | [Package Management](references/package-management.md): `phone.py packages/disable/restore/snapshot/compare` |
+| Default roles (assistant/browser/Android 15+ wallet), Doze whitelist, `appops`, OEM hidden settings | [System Roles & Permissions](references/system-roles-and-permissions.md) |
+| Magisk/KernelSU/APatch modules, Zygisk, Vector/LSPosed CLI, scopes, post-reboot checks | [Root & Xposed Modules](references/root-modules.md) |
 | Tap by text/ID, wait for UI, verify results, screenshots, foreground app | [UI Operations](references/ui-operations.md) |
 | Android processes, PIDs, resource usage, users, display metrics, file path checks | [Native Command Examples](references/phone-operations.md) |
 | Dynamic libraries, Binder, Termux API, permissions, and mount issues | [Bridge Troubleshooting](references/android-bridge.md) |
