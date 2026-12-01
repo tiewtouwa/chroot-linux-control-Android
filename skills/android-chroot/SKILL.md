@@ -1,6 +1,6 @@
 ---
 name: android-chroot
-description: Operate a phone from a rooted Android chroot: USB NICs and tethering, IP/routing/DNS, nmap scanning, SSH/file transfer/tunnels, packet capture, firewall, plus health checks, app and process inspection, UI automation, camera/audio, IR/NFC, sensors, and system automation. Not for proot setup or flashing.
+description: Operate a phone from a rooted Android chroot: USB NICs and tethering, IP/routing/DNS, nmap scanning, SSH/file transfer/tunnels, packet capture, firewall, health checks, logs/crash/battery profiling, APK audit/backup, chroot services/VPN/mounts, UI automation, camera/audio, IR/NFC, sensors, and system automation. Not for proot setup or flashing.
 ---
 
 # Android chroot
@@ -16,6 +16,7 @@ Read only the section matching the goal; do not traverse every document. When in
 | User Goal | Entry Point & Reference |
 |---|---|
 | Health check, overheating, battery drain, lag, low storage, background processes | [Read-Only Health Check](references/health-check.md) |
+| Logcat, dmesg, app crashes/ANRs/kill reasons, wakelocks, `batterystats`, per-UID sockets | [Logs & Diagnostics](references/logs-and-diagnostics.md) |
 | USB NICs, IP changes, routing/DNS, USB tethering/reverse tethering, Wi-Fi/Bluetooth sharing, NAT | [Networking](references/networking.md) |
 | nmap, SSH to PC/phone, SCP/SFTP/rsync, port forwarding/SOCKS, throughput tests, packet capture | [Remote Access & Network Tools](references/remote-access.md) |
 | Launch apps, text input, swipes/keys, screen recording, brightness/rotation, notification shade | [Apps, UI, and Screen](references/device-interfaces.md#apps-ui-and-screen) |
@@ -27,8 +28,10 @@ Read only the section matching the goal; do not traverse every document. When in
 | File picker/sharing, downloads, SAF, USB peripherals | [Files & Peripherals](references/device-interfaces.md#file-access-downloads-sharing-and-usb-devices) |
 | Scheduled jobs, alarms, biometric auth, Keystore | [Automation & Auth](references/device-interfaces.md#scheduled-jobs-alarms-biometrics-and-keystore) |
 | Package inventory, batch disable, state restore, pre/post-reboot comparison | [Package Management](references/package-management.md): `phone.py packages/disable/restore/snapshot/compare` |
+| APK metadata audit, component disable/restore, root APK/data backup & restore, SharedPrefs/SQLite | [App Audit & Backup](references/app-audit-and-backup.md) |
 | Default roles (assistant/browser/Android 15+ wallet), Doze whitelist, `appops`, OEM hidden settings | [System Roles & Permissions](references/system-roles-and-permissions.md) |
 | Magisk/KernelSU/APatch modules, Zygisk, Vector/LSPosed CLI, scopes, post-reboot checks | [Root & Xposed Modules](references/root-modules.md) |
+| Chroot daemons without systemd, Android VPN/proxy coexistence, charging limits, USB OTG mounts | [Chroot Ops & Mounts](references/chroot-ops.md) |
 | Tap by text/ID, wait for UI, verify results, screenshots, foreground app | [UI Operations](references/ui-operations.md) |
 | Android processes, PIDs, resource usage, users, display metrics, file path checks | [Native Command Examples](references/phone-operations.md) |
 | Dynamic libraries, Binder, Termux API, permissions, and mount issues | [Bridge Troubleshooting](references/android-bridge.md) |

@@ -33,12 +33,16 @@ If the skill does not appear on first load or after switching from a user-level 
 | Category | Capabilities | Reference |
 |---|---|---|
 | Health Check | Read-only diagnostics for battery, thermals, storage, memory, CPU, and process RSS | [Health Check](skills/android-chroot/references/health-check.md) |
+| Logs & Profiling | Bounded `logcat`/`dmesg`, crash/ANR/exit-info triage, wakelocks, `batterystats`, per-UID sockets | [Logs & Diagnostics](skills/android-chroot/references/logs-and-diagnostics.md) |
 | USB Networking | External NIC detection, driver/link checks, phone USB tethering, reverse tethering | [Networking](skills/android-chroot/references/networking.md) |
 | Addressing & Routing | IP/netmask, DHCP checks, policy routing, DNS, proxy diagnostics | Same as above |
 | Wireless & Forwarding | Wi-Fi client/hotspot, Bluetooth PAN, airplane mode, NAT, firewall | Same as above |
 | Network Tools | Host discovery, port scanning, reachability, throughput tests, NIC status, packet capture | [Remote Access & Network Tools](skills/android-chroot/references/remote-access.md) |
 | SSH & File Transfer | SSH to host, phone SSH server, SCP/SFTP/rsync, tunnels, SOCKS proxy | Same as above |
 | Package Management | Package inventory, batch disable, state restore, pre/post-reboot comparison | [Package Management](skills/android-chroot/references/package-management.md) |
+| App Audit & Backup | APK/component metadata inspection, component-level disable, root APK/data backup with `restorecon` | [App Audit & Backup](skills/android-chroot/references/app-audit-and-backup.md) |
+| System & Root | Default roles, Doze/`appops`, OEM settings, Magisk/KernelSU/APatch & LSPosed/Vector modules | [System Roles](skills/android-chroot/references/system-roles-and-permissions.md) · [Root Modules](skills/android-chroot/references/root-modules.md) |
+| Chroot Ops & Mounts | Persistent daemons without systemd, Android VPN coexistence, charging limits, USB OTG mount namespaces | [Chroot Ops](skills/android-chroot/references/chroot-ops.md) |
 | UI & Screen | Foreground app, text/ID targeting, verified taps, swipes, keys, screenshots, screen recording | [UI Operations](skills/android-chroot/references/ui-operations.md) · [Device Interfaces](skills/android-chroot/references/device-interfaces.md) |
 | Media & Hardware | Volume, playback, TTS/STT, camera, audio recording, flashlight, vibration | [Device Interfaces](skills/android-chroot/references/device-interfaces.md) |
 | Sensors & Comms | IR, NFC, sensors, location, clipboard, notifications, SMS, calls, contacts | Same as above |
