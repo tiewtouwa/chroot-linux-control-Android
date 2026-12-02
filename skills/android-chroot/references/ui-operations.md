@@ -19,6 +19,26 @@ For a tab or checkbox, use `./app PACKAGE select --text LABEL` or `--id ID`. For
 
 With Debian's optional `libsmali-java` package installed, the first read assembles a helper in `~/.cache/android-chroot/`. It uses the device's UI Automator XML writer. If the assembler is unavailable or the ROM has incompatible interfaces, the skill uses the system `uiautomator dump` command.
 
+### Reading public posts on X
+
+When the query is known, open the results directly from the repository root. The existing `./app com.twitter.android search` flow opens the search field for interactive input.
+
+```sh
+query='from:ACCOUNT KEYWORD'
+url=$(python3 -c 'import sys; from urllib.parse import urlencode; print("https://x.com/search?" + urlencode({"q": sys.argv[1]}))' "$query")
+./android am start -W --user current -a android.intent.action.VIEW -p com.twitter.android -d "$url"
+```
+
+For recent posts, include `since:YYYY-MM-DD` in the query. A link with `f=live` can still open the Top tab. Check the selected tab before describing the feed as chronological. Wait for a result with the requested author and content; the search tabs can appear while posts are still loading. When scrolling, deduplicate overlapping posts and distinguish the date of a recap from the original announcement.
+
+### Chrome account pages
+
+After opening an authenticated URL, wait for the destination host and a page-specific heading or control. Chrome can report a successful launch while the tab still exposes only its toolbar and a progress bar, then redirect to account verification. If verification is required, leave it on the phone for the user and resume from the requested page afterward. Report the host and page state without logging full account URLs, account identifiers, or verification data.
+
+If the Android control tree still shows only the toolbar and a local Chrome DevTools endpoint is already exposed, read only the visible tab on the expected origin and extract only the fields needed. On a dashboard, wait for the relevant table or its empty-state message before reporting that there are no entries.
+
+For a desktop layout, open Chrome's menu on the target site and scroll inside the menu if the Desktop site row is below the fold. Its accessibility description names the available action (for example, "Turn on" or "Turn off" in English; check the live label for other languages). After reload, verify the site and the new toggle state or desktop viewport.
+
 ## Finding controls
 
 Run from the skill directory. For app interactions, read the current screen's `uiautomator` control tree first, locate by text or ID, and re-read afterward to verify—do not take repeated screenshots for routine targeting. Take screenshots on demand only when controls are missing, custom-rendered, or visual state cannot be determined from the tree. Never reuse coordinates from another phone or stale screens.

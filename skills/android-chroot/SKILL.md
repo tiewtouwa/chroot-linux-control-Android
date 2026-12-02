@@ -37,7 +37,7 @@ Read only the section matching the goal; do not traverse every document. For unf
 | Default roles (assistant/browser/Android 15+ wallet), Doze whitelist, `appops`, OEM hidden settings | [System Roles & Permissions](references/system-roles-and-permissions.md) |
 | Magisk/KernelSU/APatch modules, Zygisk, Vector/LSPosed CLI, scopes, post-reboot checks | [Root & Xposed Modules](references/root-modules.md) |
 | Chroot daemons without systemd, Android VPN/proxy coexistence, charging limits, USB OTG mounts | [Chroot Ops & Mounts](references/chroot-ops.md) |
-| Tap by text/ID, wait for UI, verify results, screenshots, foreground app | [UI Operations](references/ui-operations.md) |
+| Tap by text/ID, wait for UI, verify results, screenshots, foreground app, Chrome/web pages | [UI Operations](references/ui-operations.md) |
 | Android processes, PIDs, resource usage, users, display metrics, file path checks | [Native Command Examples](references/phone-operations.md) |
 | Dynamic libraries, Binder, Termux API, permissions, and mount issues | [Bridge Troubleshooting](references/android-bridge.md) |
 
