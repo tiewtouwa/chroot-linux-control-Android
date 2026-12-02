@@ -1,4 +1,4 @@
 interface:
-  display_name: "Android chroot 手机与网络控制"
-  short_description: "在 root chroot 中操作手机硬件、USB 网络、SSH 和系统界面"
-  default_prompt: "使用 $android-chroot 检查当前手机所需接口，完成我指定的手机、USB 网络或 SSH 操作并验证结果。"
+  display_name: "Android chroot Phone & Network Control"
+  short_description: "Operate phone hardware, USB networking, SSH, and Android UI from a rooted chroot"
+  default_prompt: "Use $android-chroot to check the required interfaces on this phone, perform my requested device, USB networking, or SSH task, and verify the result."

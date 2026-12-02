@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""任务正常完成且后台工作结束后震动；输出空 JSON，不要求 Agent 继续。"""
+"""Vibrate when a task finishes cleanly and background work is idle; emit empty JSON."""
 import json
 import os
 import subprocess

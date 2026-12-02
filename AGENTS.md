@@ -1,11 +1,10 @@
-# 规则
+# Rules
 
-- 文字必须简洁；禁止冗余信息、AI 套话、无关小字和重复说明。
-- 只做用户要求的事；手机操作以真实 root 的 chroot 为主，proot 只作说明。
-- 当前项目使用 `chroot-distro` 的 Debian 环境。在仓库根目录用 `./android 命令 [参数...]` 调 Android 原生接口，首次连接用 `./android --check`。
-- 操作应用优先用 `./app 包名` 启动，`./app 包名 list` 查已有流程。已知目标可直接按 ID 或文字点击并验证下一页。
-- 通用 Linux 工具优先用当前 Debian 的 apt；Android 原生命令和 Termux:API 复用现有通路。
-- 只提交项目文件，不提交密钥、令牌、个人资料、手机数据或真实设备标识。
-- 按文件暂存并检查内容；首次公开检查历史，不能只靠 `.gitignore`。
-- 发现私密数据就停止提交，保留原文件，不输出秘密。
-- 复用已有 SSH；未经授权不重写历史或强制推送。
+- Keep text concise; no verbosity, AI filler, irrelevant footnotes, or repetition.
+- Do only what the user asks; focus on real rooted chroot for device operations, mentioning proot only as a note.
+- From the repository root in the chroot-distro Debian environment, run `./android --check` on first connection and `./android COMMAND [ARGS...]` for native commands. Use `./app PACKAGE` to launch an app and `./app PACKAGE list` for its verified flows.
+- Prefer the current Debian's `apt` for general Linux tools; reuse existing bridges for native Android commands and Termux:API.
+- Commit only project files; never commit keys, tokens, personal data, phone data, or real device identifiers.
+- Stage files individually and inspect their contents; audit git history before first public release instead of relying solely on `.gitignore`.
+- Stop committing immediately if private data is found; keep the original file and do not print secrets.
+- Reuse existing SSH setups; never rewrite history or force-push without explicit authorization.

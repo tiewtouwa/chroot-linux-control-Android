@@ -12,6 +12,11 @@
 !/.agents/skills/
 /.agents/skills/*
 !/.agents/skills/android-chroot
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/test.yml
 !/scripts/
 /scripts/*
 !/scripts/vibrate.sh

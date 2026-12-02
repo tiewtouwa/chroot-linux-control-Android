@@ -1,8 +1,8 @@
-# 应用状态与恢复
+# Package State and Restoration
 
-所有命令从技能目录执行。先查 `sh scripts/android-shell.sh -c 'am get-current-user'`，以下 `--user 0` 仅是示例，替换为已确认的用户。`phone.py` 默认将记录写到仓库外的 `~/.local/state/android-chroot/`，权限 600；输出会显示实际路径。
+Run all commands from the skill directory. Check `sh scripts/android-shell.sh -c 'am get-current-user'` first; `--user 0` below is an example—replace it with the confirmed user ID. By default, `phone.py` writes records outside the repo to `~/.local/state/android-chroot/` with mode `600`; the output displays the actual path.
 
-## 清单和禁用
+## Inventory and Disabling
 
 ```sh
 python3 scripts/phone.py packages --user 0
@@ -10,30 +10,34 @@ python3 scripts/phone.py packages --user 0 com.example.app
 python3 scripts/phone.py disable --user 0 com.example.app com.example.other
 ```
 
-清单给出 enabled 原始值、实际 disabled 状态、stopped、hidden、suspended。脚本不凭包名猜广告或安全性；执行禁用前结合包信息与用户用途确定清单。尤其核对当前桌面、输入法和提供当前连接的应用，避免中断操作。
+Inventory reports raw `enabled` values, actual `disabled` state, `stopped`, `hidden`, and `suspended`. The script does not guess adware or safety from package names; build the disable list from package metadata and user needs. Pay special attention to the active launcher, IME, and apps providing the current connection to avoid breaking access.
 
-禁用会先验证所有目标并保存原始 enabled 状态，再逐项执行 `pm disable-user`、读取结果；失败立即停止后续项，已完成的项目及错误保留在恢复记录中。不会卸载 APK 或清除数据。
+- An APK on a system partition does not mean the package is installed/registered; some carrier or region-specific packages may remain unregistered in `pm` depending on SIM or region—base inventory and disabling on actual `pm`/`dumpsys package` registration.
+- Beyond the launcher, IME, and connection apps, ROM-specific security center/device manager cores, permission controllers, cloud anti-theft/find-device services, and primary system account cores are often tightly coupled to `system_server`; do not disable whole packages by default even when no account is signed in (to prevent bootloops).
+- Running `disable-user` on `uid=1000` or `persistent` system packages may leave existing processes alive or restarted by the system, and paired native `init` services (`init.svc.*`) do not stop automatically when the package is disabled; verify effectiveness by checking both process and service state rather than `enabled=3` alone.
 
-## 恢复
+`disable` validates all targets and saves their original `enabled` states first, then runs `pm disable-user` one by one and reads back results; it stops immediately on failure while retaining completed items and the error in the restore record. It does not uninstall APKs or wipe data. If the terminal or session disconnects mid-batch, run `compare` first to check `boot_id` (distinguishing an actual device reboot from a session drop) and inspect the `attempted` field in the restore record, then run only the unattempted items.
+
+## Restoration
 
 ```sh
 python3 scripts/phone.py restore --user 0 /absolute/path/to/disable-record.json
 ```
 
-仅使用本工具创建的可信本地记录。恢复前解析记录的真实路径，读取和更新均使用该路径；通过软链接恢复不会替换链接，原文件也会写入 restored 标记。断开的链接在修改应用前报错。恢复核对设备身份摘要和用户，分别还原 default-state、enable、disable、disable-user、disable-until-used。原本已 disabled-user 的包不会被重新启用；未尝试修改或已经标记 restored 的包跳过。其余项目如果目前状态既非本次禁用状态也非原状态，则停止，避免覆盖后续改动。部分恢复后可以重跑同一记录，仅继续未完成项，不影响已恢复项后续的禁用操作。此恢复只还原包级 enabled 状态，不恢复进程、组件开关、数据或其他系统设置。
+Use only trusted local records created by this tool. Restoration resolves the record's real path first and reads/updates that path; restoring via a symlink does not replace the link, and the `restored` marker is written to the target file. Broken symlinks error out before any app changes. Restoration verifies the device identity digest and user, then restores `default-state`, `enable`, `disable`, `disable-user`, or `disable-until-used` respectively. Packages originally in `disabled-user` are not re-enabled; unattempted packages or those already marked `restored` are skipped. For remaining items, if the current state matches neither the disabled state from this run nor the original state, restoration stops to avoid overwriting subsequent changes. After a partial restore, re-running the same record continues only unfinished items without affecting later disables of already-restored packages. This restoration reverts package-level `enabled` state only—not processes, component toggles, data, or other system settings.
 
-## 重启前后对比
+## Pre/Post-Reboot Comparison
 
 ```sh
 python3 scripts/phone.py snapshot --user 0
-# 保存上一步返回的路径。用户已要求重启时，才通过现有通路执行重启。
-# 重连后：
+# Save the path returned above. Reboot via the existing path only if requested by the user.
+# After reconnecting:
 python3 scripts/phone.py compare --user 0 /absolute/path/to/snapshot.json
 ```
 
-快照包含设备身份摘要、系统版本、boot ID、用户及应用状态。对比报告是否真的重启、系统版本是否变化、增删应用和状态差异。没有重启也可比较，报告会显示 `rebooted: false`。
+Snapshots contain the device identity digest, OS version, `boot_id`, user, and package states. Comparison reports whether a reboot occurred, whether the OS version changed, added/removed packages, and state diffs. Comparing without rebooting works and reports `rebooted: false`.
 
-- enabled：0 默认、1 显式启用、2 禁用、3 用户禁用、4 使用前禁用。0 并不总等于可用，还要看清单中的 disabled。
-- disabled 从包管理器单独查询；stopped 表示包的停止标志，不等于 disabled，也不等于完整的进程存活检测。
-- boot ID 或 stopped 变化不能单独证明包重新启用。以 enabled 与 disabled 的前后值判断；应用更新、组件状态及 ROM 管理策略需要另查。
-- 对比只报告变化，不自动重新禁用。
+- `enabled`: `0` default, `1` explicitly enabled, `2` disabled, `3` disabled by user, `4` disabled until used. `0` does not always mean usable—also check `disabled` in the inventory.
+- `disabled` is queried separately from the package manager; `stopped` is the package stopped flag, which equals neither `disabled` nor a complete process-liveness check.
+- Changes in `boot_id` or `stopped` alone do not prove a package was re-enabled. Judge from before/after `enabled` and `disabled` values; inspect app updates, component states, and ROM management policies separately.
+- Comparison reports differences only; it never automatically re-disables packages.

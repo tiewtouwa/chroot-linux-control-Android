@@ -15,9 +15,18 @@ import time
 import uuid
 
 BRIDGE = Path(__file__).resolve().with_name("android-shell.sh")
-STATE_DIR = Path.home() / ".local/state/android-chroot"
 STATES = {0: "default-state", 1: "enable", 2: "disable", 3: "disable-user", 4: "disable-until-used"}
 PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*\Z")
+
+
+def state_dir():
+    xdg = os.environ.get("XDG_STATE_HOME")
+    if xdg:
+        return Path(xdg).expanduser() / "android-chroot"
+    return Path.home() / ".local/state/android-chroot"
+
+
+STATE_DIR = state_dir()
 
 
 def android(*args, timeout=30):
@@ -26,7 +35,7 @@ def android(*args, timeout=30):
                             capture_output=True, timeout=timeout)
     if result.returncode:
         detail = (result.stderr or result.stdout).decode(errors="replace").strip()[-1200:]
-        raise RuntimeError(f"{args[0]} 返回 {result.returncode}: {detail}")
+        raise RuntimeError(f"{args[0]} exited with {result.returncode}: {detail}")
     return result.stdout.decode(errors="replace")
 
 
@@ -34,7 +43,7 @@ def device():
     props = dict(re.findall(r"^\[([^]]+)\]: \[(.*)\]$", android("getprop"), re.M))
     serial = props.get("ro.serialno") or props.get("ro.boot.serialno")
     if not serial:
-        raise RuntimeError("无法核对设备身份，停止创建或恢复状态记录。")
+        raise RuntimeError("Cannot verify device identity; refusing to create or restore state records.")
     return {
         "key": hashlib.sha256(serial.encode()).hexdigest(),
         "model": props.get("ro.product.model"),
@@ -76,7 +85,7 @@ def parse_packages(raw, user):
                 continue
             enabled = int(fields["enabled"])
             if enabled not in STATES:
-                raise RuntimeError(f"{current}: 未知 enabled 状态 {enabled}")
+                raise RuntimeError(f"{current}: unknown enabled state {enabled}")
             packages[current] = {"enabled": enabled, **{
                 key: fields.get(key) == "true" for key in ("stopped", "hidden", "suspended")}}
     return packages
@@ -85,11 +94,11 @@ def parse_packages(raw, user):
 def packages(user):
     names = package_names(user)
     if not names:
-        raise RuntimeError(f"用户 {user} 没有可读取的应用；请核对用户及权限。")
+        raise RuntimeError(f"No readable packages for user {user}; check the user ID and permissions.")
     rows = parse_packages(android("dumpsys", "package", "packages", timeout=60), user)
     missing = names - rows.keys()
     if missing:
-        raise RuntimeError(f"未能解析 {len(missing)} 个应用状态，停止操作。")
+        raise RuntimeError(f"Failed to parse state for {len(missing)} package(s); aborting.")
     disabled = package_names(user, disabled=True)
     return {name: {**rows[name], "disabled": name in disabled} for name in sorted(names)}
 
@@ -97,16 +106,16 @@ def packages(user):
 def package_state(name, user):
     rows = parse_packages(android("dumpsys", "package", name), user)
     if name not in rows:
-        raise RuntimeError(f"用户 {user} 未安装 {name} 或状态不可读。")
+        raise RuntimeError(f"Package {name} is not installed for user {user} or its state is unreadable.")
     return rows[name]["enabled"]
 
 
 def private_path(value=None, suffix=".json"):
-    path = Path(value).expanduser().absolute() if value else STATE_DIR / (time.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8] + suffix)
+    path = Path(value).expanduser().absolute() if value else state_dir() / (time.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8] + suffix)
     resolved = path.resolve()
     source = BRIDGE.parent.parent
     if resolved == source or source in resolved.parents or any((p / ".git").exists() for p in resolved.parents):
-        raise RuntimeError("手机状态和截图须保存到仓库之外。")
+        raise RuntimeError("Phone state records and screenshots must be saved outside the repository.")
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     return path
 
@@ -140,16 +149,16 @@ def snapshot(user):
 
 def check_identity(record, user):
     if record.get("schema") != 1 or record.get("user") != user:
-        raise RuntimeError("记录格式或 Android 用户不匹配。")
+        raise RuntimeError("Record schema or Android user mismatch.")
     if record.get("device", {}).get("key") != device()["key"]:
-        raise RuntimeError("记录来自其他设备，停止操作。")
+        raise RuntimeError("Record belongs to a different device; aborting.")
 
 
 def compare(before, after):
     if before.get("kind") != "snapshot" or after.get("kind") != "snapshot":
-        raise RuntimeError("需要两份应用快照。")
+        raise RuntimeError("Expected two package snapshots.")
     if before["device"]["key"] != after["device"]["key"] or before["user"] != after["user"]:
-        raise RuntimeError("两份快照的设备或用户不一致。")
+        raise RuntimeError("Snapshots do not match the same device and user.")
     old, new = before["packages"], after["packages"]
     return {"rebooted": before["boot_id"] != after["boot_id"],
             "build_changed": before["device"]["build"] != after["device"]["build"],
@@ -160,24 +169,24 @@ def compare(before, after):
 def disable(names, user, path):
     names = list(dict.fromkeys(names))
     if not all(PACKAGE.fullmatch(name) for name in names):
-        raise RuntimeError("仅接受应用包名，不接受组件名或 shell 参数。")
+        raise RuntimeError("Only package names are accepted, not component names or shell arguments.")
     identity = device()
     original = {name: package_state(name, user) for name in names}
     record = {"schema": 1, "kind": "disable", "device": identity, "user": user,
               "time": time.time(), "entries": {name: {"before": state, "attempted": False} for name, state in original.items()}}
     save(path, record, create=True)
-    print(f"恢复记录：{path}", flush=True)
+    print(f"Recovery record: {path}", flush=True)
     for name, entry in record["entries"].items():
         try:
             if package_state(name, user) != entry["before"]:
-                raise RuntimeError("应用状态已改变，停止批次。")
+                raise RuntimeError("Package state changed; stopping batch.")
             if entry["before"] != 3:
                 entry["attempted"] = True
                 save(path, record)  # Record intent before changing Android state.
                 android("pm", "disable-user", "--user", user, name)
             entry["after"] = package_state(name, user)
             if entry["after"] != 3:
-                raise RuntimeError("禁用后的状态验证失败。")
+                raise RuntimeError("Post-disable state verification failed.")
             save(path, record)
         except Exception as error:
             entry["error"] = str(error)
@@ -193,24 +202,24 @@ def restore(path, user):
     record = json.loads(path.read_text())
     check_identity(record, user)
     if record.get("kind") != "disable":
-        raise RuntimeError("需要禁用操作生成的恢复记录。")
+        raise RuntimeError("Expected a recovery record created by disable.")
     entries = record["entries"]
     for name, entry in entries.items():
         if not PACKAGE.fullmatch(name) or type(entry.get("before")) is not int or entry["before"] not in STATES:
-            raise RuntimeError("恢复记录含无效包名或状态。")
+            raise RuntimeError("Recovery record contains an invalid package name or state.")
         if entry.get("attempted") and not entry.get("restored") and package_state(name, user) not in (3, entry["before"]):
-            raise RuntimeError(f"{name} 已被其他操作改动，停止恢复。")
+            raise RuntimeError(f"{name} was modified externally; aborting restore.")
     restored = []
     for name, entry in entries.items():
         if not entry.get("attempted") or entry.get("restored"):
             continue
         current = package_state(name, user)
         if current not in (3, entry["before"]):
-            raise RuntimeError(f"{name} 的状态已改变，停止恢复。")
+            raise RuntimeError(f"{name} state changed; aborting restore.")
         if current != entry["before"]:
             android("pm", STATES[entry["before"]], "--user", user, name)
         if package_state(name, user) != entry["before"]:
-            raise RuntimeError(f"{name} 恢复验证失败。")
+            raise RuntimeError(f"{name} restore verification failed.")
         entry["restored"] = True
         save(path, record)
         restored.append(name)
@@ -222,7 +231,7 @@ def foreground():
     matches = re.findall(r"(?:topResumedActivity|mResumedActivity)[^\n]*?\bu(\d+)\s+([A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+)", output)
     rows = [{"user": int(user), "component": component} for user, component in dict.fromkeys(matches)]
     if not rows:
-        raise RuntimeError("未识别到前台 Activity；可能处于锁屏或系统输出格式不同。")
+        raise RuntimeError("No foreground activity detected; the device may be locked or use a different output format.")
     return rows
 
 
@@ -230,13 +239,13 @@ def screenshot(path):
     result = subprocess.run(["sh", str(BRIDGE), "-c", "exec screencap -p"], capture_output=True, timeout=30)
     data = result.stdout
     if result.returncode or not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 24 or data[12:16] != b"IHDR":
-        raise RuntimeError("截图失败：" + result.stderr.decode(errors="replace")[-500:])
+        raise RuntimeError("Screenshot failed: " + result.stderr.decode(errors="replace")[-500:])
     width, height = struct.unpack(">II", data[16:24])
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as stream:
         stream.write(data)
     return {"path": str(path), "width": width, "height": height,
-            "note": "需查看图片确认画面；受保护页面可能黑屏。"}
+            "note": "Inspect the image to confirm its contents; protected screens may appear black."}
 
 
 def doctor():
@@ -249,11 +258,11 @@ def doctor():
         try:
             value = android(*command)
             if not value.strip() or "Can't find service" in value or "Permission Denial" in value:
-                raise RuntimeError(value or "服务无输出")
+                raise RuntimeError(value or "service returned no output")
             if name == "battery":
                 level = re.search(r"^\s*level:\s*(\d+)", value, re.M)
                 if not level:
-                    raise RuntimeError("电池服务返回格式未识别")
+                    raise RuntimeError("unrecognized battery service output")
                 value = f"level={level[1]}"
             checks[name] = {"ok": True, "value": value.strip()}
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
@@ -269,7 +278,7 @@ def doctor():
             stream.write(marker.encode())
             stream.flush()
             if android("cat", stream.name) != marker:
-                raise RuntimeError("Android 与 chroot 临时目录映射不一致")
+                raise RuntimeError("Android and chroot /data/local/tmp mappings do not match")
         checks["shared_tmp"] = {"ok": True}
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
         checks["shared_tmp"] = {"ok": False, "error": str(error)}
@@ -282,7 +291,7 @@ def doctor():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Android 自检、应用状态与恢复、重启对比、前台查询和截图。")
+    parser = argparse.ArgumentParser(description="Android health check, package state and restore, reboot comparison, foreground query, and screenshot.")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("doctor")
     sub.add_parser("foreground")
@@ -300,7 +309,7 @@ def main():
     args = parser.parse_args()
     try:
         if hasattr(args, "user") and args.user < 0:
-            raise RuntimeError("请指定明确的非负 Android 用户编号。")
+            raise RuntimeError("Specify a non-negative Android user ID.")
         if args.action == "doctor":
             result = doctor()
         elif args.action == "foreground":
@@ -310,7 +319,7 @@ def main():
         elif args.action == "packages":
             rows = packages(args.user)
             if any(p not in rows for p in args.packages):
-                raise RuntimeError("所选包未安装于此用户。")
+                raise RuntimeError("Selected package is not installed for this user.")
             result = {p: rows[p] for p in args.packages} if args.packages else rows
         elif args.action == "snapshot":
             path = private_path(args.output)
@@ -324,11 +333,11 @@ def main():
         elif args.action == "disable":
             result = disable(args.packages, args.user, private_path(args.output))
         else:
-            result = restore(private_path(args.record), args.user)
+            result = restore(args.record, args.user)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if args.action == "doctor" and any(not row["ok"] for row in result.values()) else 0
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.TimeoutExpired) as error:
-        print(f"操作失败：{error}", file=sys.stderr)
+        print(f"Operation failed: {error}", file=sys.stderr)
         return 2
 
 

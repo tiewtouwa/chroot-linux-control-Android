@@ -1,8 +1,8 @@
-# 界面查询、点击与截图
+# UI Inspection, Tapping, and Screenshots
 
-## 按包名操作
+## Package-based navigation
 
-从仓库根目录运行。只需打开应用时按包名解析本机启动页，已知下一步时一次调用完成定位、点击和验证。
+From the repository root, open an app, list its flows, or tap a known control and verify the result in one command.
 
 ```sh
 ./app com.android.chrome
@@ -11,46 +11,48 @@
 ./app com.android.chrome click --id 'com.android.chrome:id/menu_button' --expect-id 'com.android.chrome:id/app_menu_list'
 ```
 
-`click` 的目标和结果都限定在同一个包内，精确匹配。也支持 `--text`、`--expect-text` 和 `--wait 秒数`。只做一次操作时可以直接用这些参数。重复操作可在 [apps/](../apps/) 增加 `包名.json`，每个流程记录 Intent 或目标与结果控件。优先使用可在当前设备解析的公开 Intent 和稳定 ID。应用更新后按实际界面核对选择器。
+`click` matches the target and expected result exactly within the specified package. Use `--text`, `--expect-text`, or `--wait SECONDS` as needed. Store reusable flows in `apps/PACKAGE.json` under the skill directory. Prefer a public intent resolved on the current device or a stable resource ID. The [Chrome flow](../apps/com.android.chrome.json) shows a verified menu click.
 
-快速读取沿用 Android 系统的控件树格式。Debian 有 `smali` 时首次使用会编译随技能提供的读取器，缓存在 `~/.cache/android-chroot/`。按需安装 `apt install libsmali-java`。缺少编译器或 ROM 接口不兼容时会使用系统 `uiautomator dump`。
+With Debian's optional `libsmali-java` package installed, the first read assembles a helper in `~/.cache/android-chroot/`. It uses the device's UI Automator XML writer. If the assembler is unavailable or the ROM has incompatible interfaces, the skill uses the system `uiautomator dump` command.
 
-## 查找控件
+## Finding controls
 
-从技能目录执行。应用操作优先读取当前页面的 `uiautomator` 控件树，用文字或 ID 定位、操作后重新读取以验证；不要为了常规定位反复截图。控件缺失、自绘内容或视觉状态无法从树中判断时，再按需截图。不复用另一手机或旧页面的坐标。
+Run from the skill directory. For app interactions, read the current screen's `uiautomator` control tree first, locate by text or ID, and re-read afterward to verify—do not take repeated screenshots for routine targeting. Take screenshots on demand only when controls are missing, custom-rendered, or visual state cannot be determined from the tree. Never reuse coordinates from another phone or stale screens.
 
 ```sh
 python3 scripts/phone.py foreground
 python3 scripts/ui-controls.py --json
-python3 scripts/ui-controls.py --text '设置' --exact --json
-python3 scripts/ui-controls.py --id '实际控件ID' --exact --wait 5 --json
+python3 scripts/ui-controls.py --text 'Settings' --exact --json
+python3 scripts/ui-controls.py --id 'com.example:id/target' --exact --wait 5 --json
 ```
 
-输出包含文字、ID、所属包、范围、中心坐标、节点自身的可用／可点击／可长按／勾选状态。父容器禁用不递归改变子节点状态；`tap_center` 和 `tap_error` 单独表示实际落点是否可用。`--text` 和 `--id` 可以组合；默认包含匹配，`--exact` 精确匹配。密码控件及其子树不输出。游戏、自绘页面可能没有可查询控件。
+Output includes text, ID, package, bounds, center coordinates, and the node's own enabled/clickable/long-clickable/checked flags. A disabled parent container does not recursively alter child states; `tap_center` and `tap_error` report separately whether the hit point is usable. `--text` and `--id` can be combined; matching defaults to substring and `--exact` requires an exact match. Password controls and their subtrees are omitted. Games and custom-drawn views may expose no queryable controls.
 
-## 点击并验证
+## Tapping and Verification
 
-以下是语法示例，文字和 ID 应取自本次实际页面：
+Syntax example below—take text and IDs from the actual live screen:
 
 ```sh
-python3 scripts/ui-controls.py --text '设置' --id '实际控件ID' --exact --click --expect-text '新页面标题' --wait 5
+python3 scripts/ui-controls.py --text 'Settings' --id 'com.example:id/target' --exact --click --expect-text 'New Page Title' --wait 5
 ```
 
-只允许唯一、可用的目标；文字所在子控件不可点击时，检查最近的可点击或可长按父控件。实际点击目标必须自身启用且范围有效，不跨过禁用或仅支持长按的触摸接收节点向外寻找；此命令只发送短点击，不把它转成长按。中心落点若被其他可点击或可长按控件占用，或这些控件范围不明，则拒绝点击；无文字、已禁用及密码控件也参与占位检查，但不输出密码内容。此检查不根据 XML 顺序猜测遮挡层级，可能保守拒绝部分可操作页面。发送点击前重新导出页面并检查落点；目标的状态、包和坐标发生变化就停止。点击仅发送一次，之后轮询新出现的 `--expect-text`／`--expect-id`；两个条件组合时必须匹配同一个控件。
+Only a single, usable target is allowed; when the text-bearing child node is not clickable, the nearest clickable or long-clickable ancestor is checked. The actual tap target must itself be enabled with valid bounds, and lookup does not cross disabled or long-click-only touch receivers; this command sends a short tap only and never converts it to a long press. Tapping is rejected if the center hit point is overlapped by another clickable or long-clickable control, or if those controls have unknown bounds; textless, disabled, and password controls also participate in occlusion checks without outputting password content. Because occlusion checks do not infer z-order from XML order, some operable screens may be conservatively rejected. The screen is re-dumped and hit-checked right before tapping; if the target's state, package, or coordinates changed, execution stops. The tap is sent once, then polled for newly appearing `--expect-text`/`--expect-id`; when both are combined, they must match the same control.
 
-预期目标在点击前已存在时拒绝点击，因为它不能证明此次操作成功。选择能代表目标页面的具体标题或 ID；匹配成功只证明该界面条件成立，实际保存、发送等业务结果仍需另查。XML 无法完整描述自定义触摸处理，落点检查也不保证应用实际分发结果。
+Tapping is rejected if the expected target already exists before the tap, since that cannot prove the action succeeded. Choose a specific title or ID representing the destination screen; a match proves only that UI condition—verify actual business outcomes (saving, sending, etc.) separately. XML cannot fully represent custom touch handlers, and hit-point checks do not guarantee how an app dispatches events.
 
-不带预期条件也可点击，但报告 `verified: false` 并返回 3；随后优先重新读取控件树或查询相关服务验证，必要时截图。错误／超时可能发生在点击已发送之后，先观察，不自动重试。返回码：0 查询或条件验证成功；1 无匹配；2 错误；3 点击已发送但结果未验证。
+Tapping without an expected condition is allowed, reporting `verified: false` with exit code `3`; follow up by re-reading the control tree or querying relevant services, taking a screenshot if needed. Errors or timeouts can occur after the tap was already sent—observe first instead of auto-retrying. Exit codes: `0` query or condition verified; `1` no match; `2` error; `3` tap sent but outcome unverified.
 
-## 实时截图和已保存截图
+## Live and Saved Screenshots
 
 ```sh
 python3 scripts/phone.py screenshot
 python3 scripts/phone.py screenshot --output /absolute/path/outside/repo/screen.png
 ```
 
-默认保存到 `~/.local/state/android-chroot/` 下唯一文件，检查 PNG 头与尺寸；随后用图像工具查看返回路径，确认页面内容，受保护页面可能黑屏。脚本不假设系统截图相册路径，不覆盖已有文件。截图敏感信息可能来自当前页面，完成后按用户需要保留或清理。
+Defaults to a unique file under `~/.local/state/android-chroot/`, verifying the PNG header and dimensions; inspect the returned path with an image viewer to confirm screen content (protected screens may appear black). The script does not assume a system screenshot album path and never overwrites existing files. Screenshots may contain sensitive data from the current screen—retain or clean up afterward per user preference.
 
-用户要求读取系统已保存截图时，先检查本机共享存储可见性和实际目录，再按修改时间选择并查看；不要将 `/sdcard/Pictures/Screenshots` 当作所有机型的固定路径。
+For Compose or custom-rendered screens where `uiautomator` returns only partial chrome (such as a bottom navigation bar without list items or floating action buttons), inspect a fresh screenshot to compute tap coordinates on the current screen resolution, send the tap, and immediately switch back to `ui-controls.py --json` once the flow enters a standard Android screen (such as `DocumentsUI` file pickers or system dialogs). On foldables or multi-display setups, confirm `screencap` and `input tap` target the same display before tapping by screenshot coordinates, then verify the post-tap state.
 
-`foreground` 列出当前 resumed Activity 的用户和组件；多窗口可能返回多项，锁屏时可能无法识别。它不能证明该应用正在接收全部触摸事件。
+When asked to read system-saved screenshots, verify local shared-storage visibility and the actual directory first, then select by modification time and inspect; do not assume `/sdcard/Pictures/Screenshots` on every device.
+
+`foreground` lists the user and component of currently resumed Activities; multi-window setups may return multiple entries, and the lock screen may be unrecognizable. It does not prove that app receives all touch events.
