@@ -1,0 +1,6 @@
+{
+  "terminal": {
+    "intent": "android.intent.action.MAIN",
+    "expect_id": "com.termux:id/terminal_view"
+  }
+}

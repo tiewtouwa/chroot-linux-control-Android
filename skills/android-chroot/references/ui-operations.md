@@ -1,5 +1,22 @@
 # 界面查询、点击与截图
 
+## 按包名操作
+
+从仓库根目录运行。只需打开应用时按包名解析本机启动页，已知下一步时一次调用完成定位、点击和验证。
+
+```sh
+./app com.android.chrome
+./app com.android.chrome list
+./app com.android.chrome menu
+./app com.android.chrome click --id 'com.android.chrome:id/menu_button' --expect-id 'com.android.chrome:id/app_menu_list'
+```
+
+`click` 的目标和结果都限定在同一个包内，精确匹配。也支持 `--text`、`--expect-text` 和 `--wait 秒数`。只做一次操作时可以直接用这些参数。重复操作可在 [apps/](../apps/) 增加 `包名.json`，每个流程记录 Intent 或目标与结果控件。优先使用可在当前设备解析的公开 Intent 和稳定 ID。应用更新后按实际界面核对选择器。
+
+快速读取沿用 Android 系统的控件树格式。Debian 有 `smali` 时首次使用会编译随技能提供的读取器，缓存在 `~/.cache/android-chroot/`。按需安装 `apt install libsmali-java`。缺少编译器或 ROM 接口不兼容时会使用系统 `uiautomator dump`。
+
+## 查找控件
+
 从技能目录执行。应用操作优先读取当前页面的 `uiautomator` 控件树，用文字或 ID 定位、操作后重新读取以验证；不要为了常规定位反复截图。控件缺失、自绘内容或视觉状态无法从树中判断时，再按需截图。不复用另一手机或旧页面的坐标。
 
 ```sh

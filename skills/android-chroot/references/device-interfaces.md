@@ -9,7 +9,7 @@
 在技能目录可定义两个调用函数，动态库清理只影响子进程：
 
 ```sh
-android() { sh scripts/android-shell.sh -c 'exec "$@"' android "$@"; }
+android() { sh scripts/android-shell.sh "$@"; }
 termux_api() (
     unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT
     "$@"

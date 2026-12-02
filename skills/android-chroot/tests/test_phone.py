@@ -14,6 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import phone
 import ui_controls as ui
+import app
 
 IDENTITY = {'key': 'synthetic-device', 'build': 'test-build', 'model': 'test'}
 
@@ -408,6 +409,38 @@ class UITests(unittest.TestCase):
             self.assertTrue(result['verified'])
             command.assert_called_once_with('input', 'tap', 50, 50)
 
+    def test_same_named_controls_in_other_packages_cannot_receive_or_verify_tap(self):
+        other = dict(self.rows[0], package='other.app')
+        expected_elsewhere = dict(other, text='Details')
+        before = [self.rows[0], other, expected_elsewhere]
+        selected = ui.matching(before, 'Settings', exact=True, package='test.app')
+        with patch.object(ui, 'dump_controls', side_effect=[before, [expected_elsewhere]]), \
+                patch.object(ui, 'android') as command:
+            self.assertFalse(ui.tap(self.args, selected, 'test.app')['verified'])
+            command.assert_called_once_with('input', 'tap', 50, 50)
+        with patch.object(ui, 'dump_controls', return_value=[other]), patch.object(ui, 'android') as command:
+            with self.assertRaises(RuntimeError):
+                ui.tap(self.args, selected, 'test.app')
+            command.assert_not_called()
+
+    def test_incompatible_fast_reader_falls_back_to_fresh_system_xml(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root) / 'capture'
+            directory.mkdir()
+            def capture(program, *args, timeout):
+                path = Path(args[-1])
+                if program == 'env':
+                    path.write_text('<partial')
+                    raise RuntimeError('unsupported framework')
+                self.assertEqual(program, 'uiautomator')
+                self.assertFalse(path.exists())
+                path.write_text(XML)
+                return ''
+            with patch.object(ui, 'fast_window_dex', return_value='/helper.dex'), \
+                    patch.object(ui.tempfile, 'TemporaryDirectory') as temp, patch.object(ui, 'android', side_effect=capture):
+                temp.return_value.__enter__.return_value = str(directory)
+                self.assertEqual(ui.dump_controls(), self.rows)
+
     def test_failed_verification_never_retries_tap(self):
         with patch.object(ui, 'dump_controls', return_value=self.rows), patch.object(ui, 'android') as command:
             result = ui.tap(self.args, self.rows)
@@ -425,6 +458,33 @@ class UITests(unittest.TestCase):
             self.assertTrue(result['tap_sent'])
             self.assertFalse(result['verified'])
             command.assert_called_once()
+
+
+class AppFlowTests(unittest.TestCase):
+    def test_open_resolves_launcher_for_current_user_even_without_profile(self):
+        package = 'example.unlisted'
+        args = argparse.Namespace(package=package, action='open', expect_text='', expect_id='')
+        for component in (package + '/.First', package + '/some.other.Main'):
+            def bridge(*argv):
+                if argv[:2] == ('am', 'get-current-user'):
+                    return '10'
+                if argv[0] == 'cmd':
+                    self.assertIn('10', [str(value) for value in argv])
+                    self.assertEqual(argv[-2:], ('-p', package))
+                    return 'priority=1\n' + component
+                self.assertEqual(argv[0:2], ('am', 'start'))
+                self.assertEqual(argv[argv.index('-n') + 1], component)
+                return 'Status: ok'
+            with self.subTest(component=component), patch.object(app, 'android', side_effect=bridge), \
+                    patch.object(app, 'foreground', return_value=[{'user': 10, 'component': component}]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(app.run(args, {}), 0)
+
+    def test_resolver_outside_package_is_never_launched(self):
+        with patch.object(app, 'android', return_value='other.app/.Resolver') as command:
+            with self.assertRaises(RuntimeError):
+                app.launch('test.app', 0, {})
+            self.assertEqual(command.call_count, 1)
 
 
 class VibrationTests(unittest.TestCase):

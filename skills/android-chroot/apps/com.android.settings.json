@@ -1,0 +1,6 @@
+{
+  "display": {
+    "intent": "android.settings.DISPLAY_SETTINGS",
+    "verify_activity": true
+  }
+}

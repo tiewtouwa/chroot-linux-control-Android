@@ -6,7 +6,16 @@
 
 ## 安装与调用
 
-需要现有 root/chroot 环境和可用的 Android 接口。技能不会授予权限，也不自动安装工具或启动服务。
+前置项目是 [sabamdarif/chroot-distro](https://github.com/sabamdarif/chroot-distro)。本项目在已 root 的 Android 手机上使用它提供的 Debian chroot，实测版本为 `3.1.3`，通过 Termux 的 pip 安装。
+
+已进入 Debian chroot 时，在仓库根目录直接调用 Android 原生命令。首次连接用 `./android --check` 检查通路，之后按需查询。
+
+```sh
+./android am get-current-user   # 当前 Android 用户
+./android wm size               # 屏幕尺寸
+```
+
+在仓库根目录用 `./app 包名` 打开应用，`./app 包名 list` 查看已收录的操作。例如 `./app com.android.chrome menu` 会点击并验证菜单。其他应用同样可以按控件 ID 或文字操作。[按包名操作说明](skills/android-chroot/references/ui-operations.md#按包名操作)
 
 技能仅在本仓库中自动加载。入口 `.agents/skills/android-chroot` 通过软链接指向 `skills/android-chroot`，随仓库源码更新。
 

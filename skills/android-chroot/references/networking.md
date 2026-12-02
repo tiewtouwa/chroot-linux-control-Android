@@ -5,7 +5,7 @@
 从技能目录调用 Android 命令，可在当前 shell 定义：
 
 ```sh
-android() { sh scripts/android-shell.sh -c 'exec "$@"' android "$@"; }
+android() { sh scripts/android-shell.sh "$@"; }
 ```
 
 以下 `$IFACE`、`$CIDR`、`$GATEWAY` 等均来自本次设备检测和用户目标，不把示例值直接套在手机上。`ip` 等 Linux 工具与宿主机共享网络时，操作会直接影响手机连接。

@@ -1,0 +1,7 @@
+{
+  "search": {
+    "intent": "android.intent.action.VIEW",
+    "uri": "twitter://search",
+    "expect_id": "SearchQuery"
+  }
+}

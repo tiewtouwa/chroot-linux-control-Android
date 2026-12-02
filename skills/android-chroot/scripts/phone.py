@@ -22,7 +22,7 @@ PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*\Z")
 
 def android(*args, timeout=30):
     # Every argument is passed through argv, never inserted into shell source.
-    result = subprocess.run(["sh", str(BRIDGE), "-c", 'exec "$@"', "phone", *map(str, args)],
+    result = subprocess.run(["sh", str(BRIDGE), *map(str, args)],
                             capture_output=True, timeout=timeout)
     if result.returncode:
         detail = (result.stderr or result.stdout).decode(errors="replace").strip()[-1200:]

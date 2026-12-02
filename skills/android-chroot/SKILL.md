@@ -1,17 +1,25 @@
 ---
 name: android-chroot
-description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网络共享、IP/路由/DNS、nmap 扫描、SSH/文件传输/隧道、抓包、防火墙，以及应用与进程查询、界面操作、相机音频、红外/NFC、传感器和系统自动化。不用于 proot 安装或刷机。
+description: 在 chroot-distro 提供的 Debian chroot 中调用已 root 手机的 Android 接口。适用于应用与进程查询、界面操作、媒体、红外/NFC、传感器、系统自动化，以及 USB 共享、IP/路由/DNS、nmap、SSH/文件传输/隧道、抓包和防火墙。不用于 proot 安装或刷机。
 ---
 
 # Android chroot
 
-用中文简短回复，复用现有 chroot，按用户目标调用本机接口。下列脚本命令从技能目录执行。
+前置项目是 `chroot-distro`。复用当前 Debian chroot，在仓库根目录用 `./android 命令 [参数...]` 直接传参。用中文简短回复。
 
-首次连接或换手机，先用 `sh scripts/android-shell.sh --check` 确认通路，再读取任务所需的型号、用户、网络或硬件信息。完整环境核查用 `python3 scripts/phone.py doctor`；普通查询不必每次导出界面。包名、网卡名、坐标、IP、驱动和文件路径都从当前设备取得，不沿用其他机型结果。
+```sh
+./android --check               # 首次连接或换机时检查通路
+./android am get-current-user   # 查询当前 Android 用户
+./android wm size               # 查询屏幕尺寸
+```
+
+Debian 工具（如 `ip`、`ssh`）在当前 shell 直接运行。调用 `termux-*` 时复用已有通路，见[调用准备](references/device-interfaces.md#调用准备)。
+
+操作应用先用仓库根目录的 `./app 包名` 打开，`./app 包名 list` 列出流程。例如 `./app com.android.chrome menu` 打开并确认菜单。任何有桌面入口的应用都可直接打开；已知控件时用 `./app 包名 click --id '控件ID' --expect-id '下一页ID'`，未知时再读控件树。详见[按包名操作](references/ui-operations.md#按包名操作)。
 
 ## 操作索引
 
-按目标读取对应章节，不遍历全部文档。操作应用时优先用 `python3 scripts/ui-controls.py --json` 读取当前界面控件，按文字或 ID 定位并在操作后重新读取；控件树无法判断页面时再截图。`python3 scripts/phone.py foreground` 可查前台应用。参数用脚本 `--help` 查询。
+以下 `scripts/` 路径均相对技能目录 `skills/android-chroot/`。查前台应用用 `python3 scripts/phone.py foreground`，完整自检用 `python3 scripts/phone.py doctor`。按目标查表，包名、网卡名、坐标和路径取自当前设备。
 
 | 用户目标 | 入口与操作说明 |
 |---|---|
@@ -29,8 +37,6 @@ description: 在已 root 的 Android chroot 中操作手机：USB 网卡与网�
 | 按文字／ID 点击、等待界面、验证结果、截图与前台应用 | [界面操作](references/ui-operations.md) |
 | Android 进程、PID、资源占用、用户、显示参数、文件路径检查 | [原生命令示例](references/phone-operations.md) |
 | 动态库、Binder、Termux API、权限和挂载问题 | [连接排障](references/android-bridge.md) |
-
-调用 `termux-*` 前读[调用准备](references/device-interfaces.md#调用准备)，复用现有通路。
 
 ## 执行与验证
 

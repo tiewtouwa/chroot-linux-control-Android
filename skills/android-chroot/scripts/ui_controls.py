@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Locate current Android controls and optionally tap one verified target."""
 import argparse
+from functools import lru_cache
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -102,29 +106,64 @@ def controls(xml):
     return result
 
 
+@lru_cache(maxsize=1)
+def fast_window_dex():
+    source = Path(__file__).with_name("FastWindow.smali")
+    if not Path("/system/framework/uiautomator.jar").is_file():
+        return None
+    key = hashlib.sha256(source.read_bytes()).hexdigest()[:20]
+    cache = Path.home() / ".cache/android-chroot"
+    dex = cache / f"FastWindow-{key}.dex"
+    if dex.is_file():
+        return dex
+    assembler = shutil.which("smali")
+    if not assembler:
+        return None
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache) as directory:
+        built = Path(directory) / "window.dex"
+        subprocess.run([assembler, "assemble", str(source), "-o", str(built)],
+                       check=True, capture_output=True, timeout=30)
+        built.chmod(0o444)
+        os.replace(built, dex)
+    return dex
+
+
 def dump_controls():
     with tempfile.TemporaryDirectory(prefix="android-ui-", dir="/data/local/tmp") as directory:
         output = Path(directory) / "window.xml"
+        try:
+            dex = fast_window_dex()
+            if dex:
+                classpath = f"{dex}:/system/framework/android.test.runner.jar:/system/framework/uiautomator.jar"
+                android("env", f"CLASSPATH={classpath}", "app_process", "/system/bin",
+                        "FastWindow", str(output), timeout=4)
+                if output.is_file():
+                    return controls(output.read_bytes())
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            pass  # Older ROMs can have different internal uiautomator classes.
+        output.unlink(missing_ok=True)
         message = android("uiautomator", "dump", str(output), timeout=30)
         if not output.is_file():
             raise RuntimeError("uiautomator 未生成界面文件，请核对权限和目录映射：" + message.strip()[-500:])
         return controls(output.read_bytes())
 
 
-def matching(rows, text="", resource_id="", exact=False):
+def matching(rows, text="", resource_id="", exact=False, package=""):
     def match(value, query):
         return not query or (value == query if exact else query.casefold() in value.casefold())
-    return [r for r in rows if match(r["text"], text) and match(r["id"], resource_id)]
+    return [r for r in rows if (not package or r["package"] == package)
+            and match(r["text"], text) and match(r["id"], resource_id)]
 
 
-def wait_for(text, resource_id, exact, seconds):
+def wait_for(text, resource_id, exact, seconds, package=""):
     deadline = time.monotonic() + seconds
     while True:
         rows = dump_controls()
-        selected = matching(rows, text, resource_id, exact)
+        selected = matching(rows, text, resource_id, exact, package)
         if selected or time.monotonic() >= deadline:
             return rows, selected
-        time.sleep(min(0.5, max(0, deadline - time.monotonic())))
+        time.sleep(min(0.1, max(0, deadline - time.monotonic())))
 
 
 def unique_target(rows):
@@ -136,14 +175,14 @@ def unique_target(rows):
     return target
 
 
-def tap(args, selected):
+def tap(args, selected, package=""):
     target = unique_target(selected)
     # Re-read immediately before the only tap. Never retry a sent tap.
     fresh = dump_controls()
-    current = unique_target(matching(fresh, args.text, args.id, args.exact))
+    current = unique_target(matching(fresh, args.text, args.id, args.exact, package))
     if current != target:
         raise RuntimeError("目标在点击前发生变化，未点击；请重新观察页面。")
-    expected_before = matching(fresh, args.expect_text, args.expect_id, args.exact) if (args.expect_text or args.expect_id) else []
+    expected_before = matching(fresh, args.expect_text, args.expect_id, args.exact, package) if (args.expect_text or args.expect_id) else []
     if expected_before:
         raise RuntimeError("预期结果在点击前已存在，无法用于验证本次操作；请换一个结果条件。")
     try:
@@ -152,7 +191,7 @@ def tap(args, selected):
         raise RuntimeError(f"点击命令失败或超时，可能已执行；先观察页面，不要直接重试：{error}") from error
     try:
         if args.expect_text or args.expect_id:
-            after, expected = wait_for(args.expect_text, args.expect_id, args.exact, args.wait)
+            after, expected = wait_for(args.expect_text, args.expect_id, args.exact, args.wait, package)
             verified = bool(expected)
         else:
             after, expected = dump_controls(), []
@@ -169,6 +208,7 @@ def main():
     parser = argparse.ArgumentParser(description="读取界面控件；可按唯一目标点击并检查预期结果。")
     parser.add_argument("--text", default="", help="按文字匹配")
     parser.add_argument("--id", default="", help="按 resource-id 匹配")
+    parser.add_argument("--package", default="", help="只匹配指定包的目标与结果")
     parser.add_argument("--exact", action="store_true", help="文字和 ID 精确匹配")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--wait", type=float, default=0, help="等待匹配的秒数，0–60；单次界面读取另有 30 秒超时")
@@ -183,9 +223,9 @@ def main():
     if (args.expect_text or args.expect_id) and not args.click:
         parser.error("预期结果参数需要 --click")
     try:
-        _, rows = wait_for(args.text, args.id, args.exact, args.wait)
+        _, rows = wait_for(args.text, args.id, args.exact, args.wait, args.package)
         if args.click:
-            result = tap(args, rows)
+            result = tap(args, rows, args.package)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0 if result["verified"] else 3
         if args.json:
