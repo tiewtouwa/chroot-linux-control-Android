@@ -56,7 +56,7 @@ def launch(package, user, flow):
 def run(args, flow):
     package = args.package
     user = int(android("am", "get-current-user").strip())
-    if args.action in ("open", "click"):
+    if args.action in ("open", "click", "select"):
         native = args.action == "open"
     else:
         native = "intent" in flow
@@ -72,10 +72,13 @@ def run(args, flow):
         if not current_components(package, user):
             launch(package, user, {})
         _, selected = wait_for(args.text, args.id, True, args.wait, package)
-        result = tap(args, selected, package)
+        result = tap(args, selected, package, select=args.action == "select")
         if not result["verified"]:
             print(result.get("error") or result["note"], file=sys.stderr)
             return 3
+        if args.action == "select" and not result["tap_sent"]:
+            print(f"{package} select OK (already selected)")
+            return 0
     print(f"{package} {args.action} OK")
     return 0
 
@@ -83,7 +86,7 @@ def run(args, flow):
 def main():
     cli = argparse.ArgumentParser(description="Open an app by package, run a flow, or tap an exact match on the current screen.")
     cli.add_argument("package")
-    cli.add_argument("action", nargs="?", default="open", help="open, list, click, or the name of an app flow")
+    cli.add_argument("action", nargs="?", default="open", help="open, list, click, select, or the name of an app flow")
     cli.add_argument("--text", default="")
     cli.add_argument("--id", default="")
     cli.add_argument("--expect-text", default="")
@@ -93,17 +96,19 @@ def main():
     args.exact = True
     if not PACKAGE.fullmatch(args.package) or not 0 <= args.wait <= 60:
         cli.error("Check the package name and the --wait range")
-    if args.action == "click" and not (args.text or args.id):
-        cli.error("click requires --text or --id")
-    if args.action != "click" and any((args.text, args.id, args.expect_text, args.expect_id)):
-        cli.error("Control arguments require the click action")
+    if args.action in ("click", "select") and not (args.text or args.id):
+        cli.error(f"{args.action} requires --text or --id")
+    if args.action not in ("click", "select") and (args.text or args.id):
+        cli.error("Target arguments require click or select")
+    if args.action != "click" and (args.expect_text or args.expect_id):
+        cli.error("Explicit result selectors require click")
     try:
         path = PROFILES / (args.package + ".json")
         flows = json.loads(path.read_text()) if path.is_file() else {}
         if args.action == "list":
-            print(" ".join(("open", "click", *sorted(flows))))
+            print(" ".join(("open", "click", "select", *sorted(flows))))
             return 0
-        if args.action not in ("open", "click") and args.action not in flows:
+        if args.action not in ("open", "click", "select") and args.action not in flows:
             cli.error(f"Unknown flow. Run ./app {args.package} list for available flows")
         return run(args, flows.get(args.action, {}))
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:

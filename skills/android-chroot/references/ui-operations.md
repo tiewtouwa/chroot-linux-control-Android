@@ -13,6 +13,10 @@ From the repository root, open an app, list its flows, or tap a known control an
 
 `click` matches the target and expected result exactly within the specified package. Use `--text`, `--expect-text`, or `--wait SECONDS` as needed. Store reusable flows in `apps/PACKAGE.json` under the skill directory. Prefer a public intent resolved on the current device or a stable resource ID. The [Chrome flow](../apps/com.android.chrome.json) shows a verified menu click.
 
+For a tab or checkbox, use `./app PACKAGE select --text LABEL` or `--id ID`. For example, `./app com.android.vending select --text Games` selects the Games tab when the current screen uses that label. Read the live controls for a different language or layout. Combine text and ID if either matches multiple nodes.
+
+`select` verifies that the same unique control exposes a selected or checked state. It also recognizes a label inside a selected container. An already active target returns success without a tap. When the app exposes no verifiable state after a tap, it returns code 3. Use `click --expect-id` or `--expect-text` for actions verified by a different control appearing.
+
 With Debian's optional `libsmali-java` package installed, the first read assembles a helper in `~/.cache/android-chroot/`. It uses the device's UI Automator XML writer. If the assembler is unavailable or the ROM has incompatible interfaces, the skill uses the system `uiautomator dump` command.
 
 ## Finding controls

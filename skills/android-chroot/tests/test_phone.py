@@ -386,6 +386,44 @@ class UITests(unittest.TestCase):
         self.assertFalse(self.rows[0]['clickable'])
         self.assertEqual(self.rows[0]['tap_center'], [50, 50])
 
+    def test_selection_inherits_container_state_only_for_its_own_labels(self):
+        for state in ('selected', 'checked'):
+            with self.subTest(state=state):
+                xml = f'''<hierarchy><node package="test.app" {state}="true" bounds="[0,0][90,90]">
+                <node package="test.app" text="Tab" bounds="[0,0][20,10]"/>
+                <node package="test.app" clickable="true" text="More" bounds="[20,0][40,10]"/>
+                <node package="test.app" checkable="true" text="Option" bounds="[40,0][60,10]"/>
+                <node package="other.app" text="Embedded" bounds="[60,0][80,10]"/></node></hierarchy>'''
+                states = {r['text']: r['selection_active'] for r in ui.controls(xml)}
+                self.assertEqual(states, {'Tab': True, 'More': False, 'Option': False, 'Embedded': False})
+
+    def test_select_active_tab_without_clickable_target_skips_tap(self):
+        active = dict(self.rows[0], selection_active=True, tap_center=None)
+        with patch.object(ui, 'android') as command, patch.object(ui, 'dump_controls', return_value=[active]):
+            for original in ([active], self.rows):
+                result = ui.tap(self.args, original, 'test.app', select=True)
+                self.assertTrue(result['verified'])
+                self.assertFalse(result['tap_sent'])
+            command.assert_not_called()
+
+    def test_select_verifies_one_matching_active_tab_in_requested_package(self):
+        self.args.expect_text = ''
+        active = dict(self.rows[0], selection_active=True, tap_center=None)
+        other = dict(active, package='other.app')
+        for after, verified in (([active], True), (self.rows, False), ([other], False), ([active, active], False)):
+            with self.subTest(after=len(after), verified=verified), \
+                    patch.object(ui, 'dump_controls', side_effect=[self.rows, after]), patch.object(ui, 'android') as command:
+                result = ui.tap(self.args, self.rows, 'test.app', select=True)
+                self.assertEqual(result['verified'], verified)
+                command.assert_called_once_with('input', 'tap', 50, 50)
+
+    def test_package_scoped_tap_rejects_foreign_touch_parent(self):
+        rows = ui.controls(XML.replace('package="test.app"', 'package="other.app"', 1))
+        with patch.object(ui, 'dump_controls', return_value=rows), patch.object(ui, 'android') as command:
+            with self.assertRaisesRegex(RuntimeError, 'different package'):
+                ui.tap(self.args, rows, 'test.app', select=True)
+            command.assert_not_called()
+
     def test_disabled_clickable_parent_is_not_a_valid_fallback(self):
         rows = ui.controls(XML.replace('enabled="true" clickable="true"', 'enabled="false" clickable="true"'))
         self.assertTrue(rows[0]['enabled'])

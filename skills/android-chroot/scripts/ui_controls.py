@@ -40,7 +40,7 @@ def controls(xml):
     nodes = []
     candidates = []
 
-    def visit(node, path=(), touch_parent=None, private=False):
+    def visit(node, path=(), touch_parent=None, private=False, parent_selected=False):
         attrs = node.attrib
         if attrs.get("visible-to-user") == "false":
             return
@@ -50,6 +50,12 @@ def controls(xml):
         enabled = attrs.get("enabled") == "true"
         clickable = attrs.get("clickable") == "true"
         long_clickable = attrs.get("long-clickable") == "true"
+        checked = attrs.get("checked") == "true"
+        selected = attrs.get("selected") == "true"
+        # A tab may put its label on a child and its state on the container.
+        # An independently actionable child owns its own selection state.
+        owns_action = clickable or long_clickable or attrs.get("checkable") == "true"
+        selection_active = selected or checked or (parent_selected and not owns_action)
         info = {"path": path, "bounds": box, "enabled": enabled,
                 "clickable": clickable, "long_clickable": long_clickable,
                 "id": attrs.get("resource-id", ""),
@@ -65,12 +71,13 @@ def controls(xml):
                 "id": attrs.get("resource-id", ""), "package": attrs.get("package", ""),
                 "bounds": box, "center": center(box), "enabled": enabled,
                 "clickable": clickable, "long_clickable": long_clickable, "tap_center": None,
-                "checked": attrs.get("checked") == "true", "selected": attrs.get("selected") == "true",
+                "checked": checked, "selected": selected, "selection_active": selection_active,
             }
             result.append(row)
             candidates.append((row, target))
         for index, child in enumerate(node):
-            visit(child, path + (index,), target, private)
+            same_package = child.get("package") == attrs.get("package")
+            visit(child, path + (index,), target, private, selection_active and same_package)
 
     try:
         visit(ET.fromstring(xml))
@@ -156,11 +163,17 @@ def matching(rows, text="", resource_id="", exact=False, package=""):
             and match(r["text"], text) and match(r["id"], resource_id)]
 
 
-def wait_for(text, resource_id, exact, seconds, package=""):
+def selection_verified(matches):
+    return len(matches) == 1 and matches[0]["selection_active"]
+
+
+def wait_for(text, resource_id, exact, seconds, package="", *, selected_only=False):
     deadline = time.monotonic() + seconds
     while True:
         rows = dump_controls()
         selected = matching(rows, text, resource_id, exact, package)
+        if selected_only and not selection_verified(selected):
+            selected = []
         if selected or time.monotonic() >= deadline:
             return rows, selected
         time.sleep(min(0.1, max(0, deadline - time.monotonic())))
@@ -175,13 +188,20 @@ def unique_target(rows):
     return target
 
 
-def tap(args, selected, package=""):
+def tap(args, selected, package="", *, select=False):
+    if select and selection_verified(selected):
+        return {"tap_sent": False, "target": selected[0], "verified": True}
     target = unique_target(selected)
     # Re-read immediately before the only tap. Never retry a sent tap.
     fresh = dump_controls()
-    current = unique_target(matching(fresh, args.text, args.id, args.exact, package))
+    matches = matching(fresh, args.text, args.id, args.exact, package)
+    if select and selection_verified(matches):
+        return {"tap_sent": False, "target": matches[0], "verified": True}
+    current = unique_target(matches)
     if current != target:
         raise RuntimeError("Target changed before tap; no tap sent. Re-inspect the screen.")
+    if package and current["tap_target"]["package"] != package:
+        raise RuntimeError("The touch target belongs to a different package.")
     expected_before = matching(fresh, args.expect_text, args.expect_id, args.exact, package) if (args.expect_text or args.expect_id) else []
     if expected_before:
         raise RuntimeError("Expected result already exists before tap; choose a different expectation.")
@@ -190,7 +210,10 @@ def tap(args, selected, package=""):
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         raise RuntimeError(f"Tap command failed or timed out and may have executed; inspect the screen before retrying: {error}") from error
     try:
-        if args.expect_text or args.expect_id:
+        if select:
+            after, expected = wait_for(args.text, args.id, args.exact, args.wait, package, selected_only=True)
+            verified = bool(expected)
+        elif args.expect_text or args.expect_id:
             after, expected = wait_for(args.expect_text, args.expect_id, args.exact, args.wait, package)
             verified = bool(expected)
         else:

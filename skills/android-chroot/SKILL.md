@@ -12,6 +12,8 @@ On first connection or after switching devices, run `./android --check` from the
 
 From the repository root, run native commands directly, for example `./android wm size`. Launch apps with `./app PACKAGE` and find their flows with `./app PACKAGE list`. For a known target, use `./app PACKAGE click --id TARGET_ID --expect-id NEXT_ID`. See [package-based navigation](references/ui-operations.md#package-based-navigation).
 
+For tabs and checkable controls, use `./app PACKAGE select --text LABEL` with the label shown on the current screen. It checks the selection state and skips the tap when the target is already active.
+
 ## Operation Index
 
 Read only the section matching the goal; do not traverse every document. For unfamiliar app controls, use `python3 scripts/ui-controls.py --json` to inspect current UI controls, locate elements by text or ID, and re-read after acting; fall back to screenshots only when the control tree cannot determine the page state. Use `python3 scripts/phone.py foreground` to check the foreground app, and pass `--help` to scripts for flag details.
