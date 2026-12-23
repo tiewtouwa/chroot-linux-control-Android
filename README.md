@@ -105,4 +105,8 @@ python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
 For real-device checks, use read-only entry points matching the task; test actual package disabling, camera, audio recording, network switching, and peer connections only under explicit requests. Releases use Git tags: bump the minor version for new features and the patch version for bug fixes, without putting version numbers in the skill name.
 
-Read [Privacy & Commit Rules](AGENTS.md) before committing. License: [MIT](LICENSE).
+Read [Privacy & Commit Rules](AGENTS.md) before committing.
+
+## License
+
+This project uses the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE).
