@@ -1,7 +1,7 @@
 ---
 name: android-chroot
 description: >-
-  Operate a phone from a rooted chroot-distro Debian environment: USB NICs and tethering, IP/routing/DNS, nmap scanning, SSH/file transfer/tunnels, packet capture, firewall, health checks, logs/crash/battery profiling, APK audit/backup, chroot services/VPN/mounts, UI automation, camera/audio, IR/NFC, sensors, and system automation. Not for proot setup or flashing.
+  Operate a phone from a rooted chroot-distro Debian environment: USB NICs and tethering, IP/routing/DNS, nmap scanning, SSH/file transfer/tunnels, Windows OpenSSH and Remote Desktop troubleshooting, packet capture, firewall, health checks, logs/crash/battery profiling, APK audit/backup, chroot services/VPN/mounts, UI automation, camera/audio, IR/NFC, sensors, and system automation. Not for proot setup or flashing.
 ---
 
 # Android chroot
@@ -22,10 +22,11 @@ Read only the section matching the goal; do not traverse every document. For unf
 |---|---|
 | Health check, overheating, battery drain, lag, low storage, background processes | [Read-Only Health Check](references/health-check.md) |
 | Logcat, dmesg, app crashes/ANRs/kill reasons, wakelocks, `batterystats`, per-UID sockets | [Logs & Diagnostics](references/logs-and-diagnostics.md) |
-| USB NICs, IP changes, routing/DNS, USB tethering/reverse tethering, Wi-Fi/Bluetooth sharing, NAT | [Networking](references/networking.md) |
+| USB NICs, IP changes, routing/DNS, switching from HID to USB tethering, reverse tethering, Wi-Fi/Bluetooth sharing, NAT | [Networking](references/networking.md) |
 | nmap, SSH to PC/phone, SCP/SFTP/rsync, port forwarding/SOCKS, throughput tests, packet capture | [Remote Access & Network Tools](references/remote-access.md) |
+| Windows OpenSSH installation, sshd startup errors, SSH login vs. Remote Desktop | [Windows SSH](references/windows-ssh.md) |
 | Launch apps, text input, swipes/keys, screen recording, brightness/rotation, notification shade | [Apps, UI, and Screen](references/device-interfaces.md#apps-ui-and-screen) |
-| Volume, playback, TTS/STT, camera/audio recording | [Media](references/device-interfaces.md#audio-speech-camera-and-recording) |
+| Volume, playback, TTS/STT, latest photo, camera focus and capture, audio recording | [Media](references/device-interfaces.md#audio-speech-camera-and-recording) |
 | Flashlight, vibration, IR, NFC tags | [Hardware](references/device-interfaces.md#flashlight-vibration-ir-and-nfc) |
 | Sensors, location, clipboard | [Sensors & Clipboard](references/device-interfaces.md#sensors-location-and-clipboard) |
 | Notifications, Do Not Disturb, SMS/calls, contacts | [Notifications & Comms](references/device-interfaces.md#notifications-dialogs-and-communications) |

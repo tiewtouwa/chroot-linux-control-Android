@@ -50,7 +50,7 @@ If the skill does not appear on first load or after switching from a user-level 
 | Addressing & Routing | IP/netmask, DHCP checks, policy routing, DNS, proxy diagnostics | Same as above |
 | Wireless & Forwarding | Wi-Fi client/hotspot, Bluetooth PAN, airplane mode, NAT, firewall | Same as above |
 | Network Tools | Host discovery, port scanning, reachability, throughput tests, NIC status, packet capture | [Remote Access & Network Tools](skills/android-chroot/references/remote-access.md) |
-| SSH & File Transfer | SSH to host, phone SSH server, SCP/SFTP/rsync, tunnels, SOCKS proxy | Same as above |
+| SSH & File Transfer | SSH to host, Windows OpenSSH troubleshooting, phone SSH server, SCP/SFTP/rsync, tunnels, SOCKS proxy | [Remote Access](skills/android-chroot/references/remote-access.md), [Windows SSH](skills/android-chroot/references/windows-ssh.md) |
 | Package Management | Package inventory, batch disable, state restore, pre/post-reboot comparison | [Package Management](skills/android-chroot/references/package-management.md) |
 | App Audit & Backup | APK/component metadata inspection, component-level disable, root APK/data backup with `restorecon` | [App Audit & Backup](skills/android-chroot/references/app-audit-and-backup.md) |
 | System & Root | Default roles, Doze/`appops`, OEM settings, Magisk/KernelSU/APatch & LSPosed/Vector modules | [System Roles](skills/android-chroot/references/system-roles-and-permissions.md) · [Root Modules](skills/android-chroot/references/root-modules.md) |

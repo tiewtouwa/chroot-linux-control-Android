@@ -49,6 +49,10 @@ ip route show table all
 
 ## 4. USB Tethering: Phone Providing Internet to a Computer or Tablet
 
+When switching from a USB keyboard gadget, warn about loss of wired input, ADB and file transfer, and possible mobile data use. Keep local control. Finish typing, exit HID through its owning tool and verify the original binding was restored. Android's USB status can be misleading while a custom gadget owns the controller. Resolve any pending restoration or mounted USB storage before changing functions.
+
+For a requested switch, resolve `android cmd package resolve-activity --brief --user current -a android.settings.TETHER_SETTINGS`. If available, open it with `android am start -W --user current -a android.settings.TETHER_SETTINGS`. Follow [UI Operations](ui-operations.md) on the actual foreground page. Dismiss a covering USB mode chooser only after identifying it, then re-read the controls. Select **USB tethering** once if enabled and off. Leave Wi-Fi hotspot settings alone.
+
 Verify in order to avoid mistaking a toggle state for working internet:
 
 1. Run `android svc usb getFunctions`; confirm USB enumeration with current `connected`, `configured`, and `functions` fields from `android dumpsys usb`. Some commands write normal output to stderr—interpret exit code and text together.
@@ -57,9 +61,14 @@ Verify in order to avoid mistaking a toggle state for working internet:
 4. Run a bounded `ping -I "$IFACE" -c 3 -W 2 "$PEER_IP"` against the identified peer address. No ICMP reply does not prove no connectivity—correlate with neighbors, DHCP, and traffic counters.
 5. Have the peer access a specified target, then check its DNS, return path, and tethering traffic; without peer-side results, clearly state which layer was verified.
 
-Toggle tethering preferentially via the observed system "USB tethering" setting. `svc usb setFunctions rndis`/`ncm` only sets the USB function—it cannot establish DHCP, DNS, forwarding, or NAT and does not replace the tethering service. Changing USB functions can also interrupt ADB; change them only when the target function is supported and the user requests it.
+If the setting stays on "Starting", recheck the active functions and tethering service. When the authorized request is still pending and the expected USB function is missing, verify which function the device supports (RNDIS or NCM). Only then set the matching function, e.g. `android svc usb setFunctions rndis` for RNDIS. This can interrupt ADB. Leave persistent defaults alone. Repeat the checks above because setting a function alone supplies no DHCP, DNS or forwarding.
 
-If USB is `configured` while carrier=0 and RX/TX packet counts are zero, troubleshoot peer host role, RNDIS/NCM drivers, and cable first rather than repeatedly changing IPs or NAT rules. Support on Android peers depends on their kernel and ROM and cannot be generalized.
+### Missing or intermittent USB peer
+
+- For an Android peer, verify its kernel and ROM support the host role and the selected RNDIS or NCM driver.
+- If USB is `configured` but carrier is down or traffic counters stay flat during a test, check the peer's USB role, driver and direct cable connection. On Windows, compare `Get-PnpDevice -PresentOnly`, `Get-NetAdapter` and `Get-NetIPConfiguration` while sharing is active. A disconnected [Code 45](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/cm-prob-phantom) entry after switching modes can be historical. For [Code 10](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/cm-prob-failed-start) on the present composite device, check the USB parent, port and data cable before changing network settings.
+- After each replug or mode change, identify the peer again. Match a recent DHCP ACK in `android dumpsys network_stack` (when available) to the current downstream interface and time, or confirm the address on the peer. Ignore old leases and unresolved `INCOMPLETE` or `FAILED` neighbors. Check `ip -4 route get "$PEER_IP"` for the intended interface and source, especially with a VPN.
+- For local [SSH login](remote-access.md#ssh-from-phone-to-computer), upstream internet is optional. If the link flaps, resample carrier, counters and the peer address after a few seconds. Report any drop even if an earlier TCP connection succeeded.
 
 ## 5. USB Reverse Tethering: Computer Providing Internet to the Phone
 

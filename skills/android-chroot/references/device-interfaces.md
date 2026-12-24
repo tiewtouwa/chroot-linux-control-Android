@@ -45,7 +45,7 @@ Do not guess coordinates to handle system permission dialogs. When permissions a
 - **Media playback**: `termux-media-player info` queries state; use `play "$FILE"`, `pause`, `stop` as requested. To control other apps, check `cmd media_session help` and active sessions first, then send supported media keys. An active session does not mean playback is running.
 - **Text-to-speech**: `termux-tts-engines` lists engines; `termux-tts-speak -l en "$TEXT"` speaks text. Language availability depends on the active engine and installed voice packs; do not claim audio was heard merely because the request succeeded.
 - **Speech recognition**: `termux-speech-to-text` starts voice input and may output multiple partial results. Launch only when dictation is requested, distinguish partial from final text, and confirm it stops afterward.
-- **Camera photo**: Query actual camera IDs with `termux-camera-info` first, then run `termux-camera-photo -c "$CAMERA_ID" "$OUTPUT"` as requested. Verify the file was newly generated and inspect it; camera contention, permissions, and background restrictions must be handled separately.
+- For [an existing photo or a computer screen](#reading-a-computer-screen-with-the-phone), check the requested image source first. For new Termux captures, query actual camera IDs with `termux-camera-info`, then run `termux-camera-photo -c "$CAMERA_ID" "$OUTPUT"` as requested. Verify the file was newly generated and inspect it.
 - **Audio recording**: Check state with `termux-microphone-record -i`; use the validated fixed-duration call below, and `-q` to stop. Do not stop someone else's active recording. Check completion status, output file, and actual duration.
 
 Before running, set `RECORD_DURATION_SECONDS` per user request and an app-writable `OUTPUT`; do not use Bash's built-in `SECONDS` variable. Duration must be a positive integer without leading zeros; the upper bound prevents signed 32-bit integer overflow when converted to milliseconds. `0` means unlimited recording and is explicitly rejected below.
@@ -62,6 +62,13 @@ Before running, set `RECORD_DURATION_SECONDS` per user request and an app-writab
 ```
 
 Recording, speech recognition, and camera calls may be subject to Android background permission restrictions. Never bypass them by disabling system privacy protections, disabling SELinux, or spoofing foreground state.
+
+### Reading a computer screen with the phone
+
+- For "look at the latest photo", inspect the newest completed image by modification time in the current user's camera directory. On a repeat request, compare path and timestamp with the last image. Say if it is unchanged. Leave the camera closed.
+- For an authorized new photo, finish any phone-based keyboard input first. Record the foreground app and newest image. A successful `termux-camera-info` query does not guarantee capture permission. If capture is unavailable, resolve `android cmd package resolve-activity --brief --user current -a android.media.action.STILL_IMAGE_CAMERA` and use `android am start -W --user current -a android.media.action.STILL_IMAGE_CAMERA` if available.
+- Inspect the [current controls](ui-operations.md) and verify rear camera, photo mode and a unique enabled shutter. If text is blurry, tap to focus only on a clearly visible text area in the current preview, clear of all controls. Allow focus to settle, then press the shutter once. Wait briefly for a new, readable image before considering a retry.
+- If asked to return, check the foreground before using Back and verify the original app resumed. Stop if the user took over. Keep images outside the repo, omit secrets and report unreadable text as such.
 
 ## Flashlight, Vibration, IR, and NFC
 

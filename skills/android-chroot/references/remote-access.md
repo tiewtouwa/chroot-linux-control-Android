@@ -27,16 +27,17 @@ nmap -sT -Pn -p "$PORTS" "$TARGET_IP"
 
 ## SSH from Phone to Computer
 
-`PORT` is the user-specified SSH port; if unspecified, read it from `ssh -G "$SSH_TARGET"`. Use the same value for login, tunnels, and transfers.
+`SSH_TARGET` is a confirmed `user@host` or existing SSH alias. For a USB peer, [check its current address and route](networking.md#missing-or-intermittent-usb-peer) after switching modes. Inspect the effective host, user, port and identity files locally with `ssh -G "$SSH_TARGET"`. Use the requested port or the effective port as `PORT` for login, tunnels and transfers.
+
+When asked to log in, use the authorized credentials and run a harmless command on the confirmed host. `whoami` works with Windows cmd, PowerShell and common Unix shells. Check the exit status and expected account before continuing the requested diagnosis. Bound the whole check, including interactive prompts. For unattended key checks add `-o BatchMode=yes` and report any missing prerequisite promptly.
 
 ```sh
-ssh -G -p "$PORT" "$SSH_TARGET"
-ssh -o ConnectTimeout=5 -p "$PORT" "$SSH_TARGET" 'uname -s; id'
+ssh -o ConnectTimeout=5 -o NumberOfPasswordPrompts=1 -p "$PORT" "$SSH_TARGET" whoami
 ```
 
-`SSH_TARGET` is a confirmed `user@host` or existing SSH alias. Reuse existing config, agent, keys, and `known_hosts`; never output private keys or passwords. Verify host, port, user, and identity files via `ssh -G` first without exposing unrelated agent credentials.
+Reuse existing config, agent, keys and `known_hosts`. Verify first-use fingerprints through a trusted channel. Investigate changed keys without deleting entries or disabling host verification. Use a secure prompt for passwords. Keep credentials out of command arguments, chat, logs and files in the repo.
 
-When a known host key changes, investigate why—never delete entries or disable host-key verification. Verify trusted fingerprints on first connect; never default to `StrictHostKeyChecking=no`. If credentials are missing or the peer lacks SSH, report what is missing instead of guessing accounts or passwords. Connection tests must run only authorized read-only commands.
+Report the last confirmed step. A timeout calls for a link, route and filtering check. A refusal calls for checking the listener and port. An SSH banner identifies a responding service. If authentication fails, check the intended account and allowed method. Never guess credentials. For a Windows peer see [Windows SSH](windows-ssh.md).
 
 Remote commands pass through the remote shell; never interpolate filenames or user input into command strings. For complex remote scripts, use an explicit script file or fixed code with properly encoded arguments to avoid multi-layer quoting bugs.
 
